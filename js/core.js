@@ -1,0 +1,233 @@
+// Datos y cálculos. Nada de pantalla aquí, para poder probarlo aparte.
+// Todo vive en registros planos {id, k, u, del?}; u = última edición. Así dos
+// aparatos se combinan registro por registro y gana el más reciente.
+//   k:'tx'   gasto o ingreso    {t:'gasto'|'ingreso', a, d, c, f, o?:{a,r}}
+//   k:'debt' deuda              {n, total, cuota, dia, tasa, f}
+//   k:'goal' meta de ahorro     {n, base, meta, fin, f}
+//   k:'inv'  inversión          {n, tipo, base, adj, f}
+//   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
+//   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets}
+
+export const CATS = {
+  'Mercado': ['mercado','super','automercado','bodegon','bodega','carniceria','panaderia','fruteria','verduras','walmart','costco','aldi','lidl','publix','central madeirense','excelsior','gama','plaza','farmatodo mercado','groceries'],
+  'Restaurantes': ['restaurante','restaurant','cafe','coffee','starbucks','mcdonald','burger','pizza','sushi','almuerzo','cena','desayuno','arepa','arepera','helado','bar','comida','pedidosya','rappi','ubereats','uber eats','doordash','yummy','bakery','empanada'],
+  'Transporte': ['uber','taxi','gasolina','gas','metro','bus','estacionamiento','parking','peaje','ridery','cabify','lyft','didi','shell','avion','vuelo','pasaje','mecanico','caucho'],
+  'Casa': ['alquiler','renta','condominio','hipoteca','mueble','ferreteria','ikea','limpieza','home depot','plomero'],
+  'Servicios': ['luz','agua','internet','telefono','electricidad','cantv','movistar','digitel','movilnet','inter','netuno','gas natural','recarga','seguro','corpoelec'],
+  'Salud': ['farmacia','farmatodo','locatel','medico','doctor','clinica','medicina','odontologo','dentista','psicologo','terapia','laboratorio','gym','gimnasio','farmahorro'],
+  'Compras': ['amazon','shein','zara','ropa','zapatos','temu','tienda','mercado libre','mercadolibre','apple store','maquillaje','sephora','regalo','peluqueria','unas'],
+  'Entretenimiento': ['cine','concierto','fiesta','teatro','juego','steam','evento','entrada','playa','hotel','viaje','airbnb'],
+  'Suscripciones': ['netflix','spotify','hbo','disney','icloud','prime','youtube','chatgpt','claude','canva','capcut','google one','suscripcion','adobe','notion'],
+  'Educación': ['curso','universidad','colegio','libro','matricula','udemy','clase','escuela'],
+  'Otros': []
+};
+export const INCATS = ['Sueldo','Trabajos extra','Ventas','Otros ingresos'];
+export const SYM = {USD:'$',EUR:'€',VES:'Bs ',COP:'$',MXN:'$',ARS:'$',CLP:'$',PEN:'S/ ',BRL:'R$ ',GBP:'£',DOP:'RD$ '};
+export const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+const p2 = n => String(n).padStart(2,'0');
+export const ymd = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+export const ym = f => f.slice(0,7);
+export const daysIn = m => new Date(+m.slice(0,4), +m.slice(5,7), 0).getDate();
+export const addM = (m, n) => ymd(new Date(+m.slice(0,4), +m.slice(5,7)-1+n, 1)).slice(0,7);
+export const mName = (m, yr) => MONTHS[+m.slice(5,7)-1] + (yr ? ' ' + m.slice(0,4) : '');
+export const dName = f => `${+f.slice(8,10)} ${mName(f).slice(0,3)}`;
+export const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+export const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+export const sum = (a, f) => r2(a.reduce((s,x) => s + f(x), 0));
+
+export function money(n, cur = 'USD', short) {
+  n = r2(n || 0);
+  const dec = short && Math.abs(n) >= 1000 ? 0 : 2;
+  const s = Math.abs(n).toLocaleString('en-US', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+  return (n < 0 ? '−' : '') + (SYM[cur] ?? cur + ' ') + s;
+}
+
+// Entiende 1,234.56 · 1.234,56 · 12,5 · 80 · $12.500
+export function num(s) {
+  if (typeof s === 'number') return isFinite(s) ? s : NaN;
+  let t = String(s ?? '').replace(/[^\d.,-]/g,'').replace(/[.,]+$/,'');
+  if (!/\d/.test(t)) return NaN;
+  const neg = t.startsWith('-'); t = t.replace(/-/g,'');
+  const i = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  if (i >= 0) {
+    const tail = t.slice(i+1), head = t.slice(0,i), sep = t[i];
+    const other = sep === '.' ? ',' : '.';
+    const decimal = tail.length !== 3 ? !head.includes(sep) : head.includes(other) ? false : /^0?$/.test(head);
+    t = decimal ? head.replace(/[.,]/g,'') + '.' + tail : t.replace(/[.,]/g,'');
+  }
+  return (neg ? -1 : 1) * parseFloat(t);
+}
+
+// ---------- registros ----------
+export const live = (R, k) => Object.values(R).filter(x => x.k === k && !x.del);
+export function merge(a, b) {
+  const out = {...a};
+  for (const [id, x] of Object.entries(b || {})) if (x && x.k && (!out[id] || (x.u||0) > (out[id].u||0))) out[id] = x;
+  return out;
+}
+export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'bosque', budgets:{}};
+export const settings = R => ({...DEFAULTS, ...(R.set || {})});
+export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
+
+export const debtLeft = (R, d) => r2(d.total + sum(moves(R,d.id), x => x.cargo ? x.a : -x.a));
+export const goalHas = (R, g) => r2((g.base||0) + sum(moves(R,g.id), x => x.a));
+export const invIn = (R, i) => r2((i.base||0) + sum(moves(R,i.id), x => x.a));
+export const invVal = (R, i) => r2(invIn(R,i) + (i.adj||0));
+
+// Mes a mes: con cuánto empezó, cuánto se pagó y cuánto pasa al siguiente.
+export function debtMonths(R, d, now = ymd()) {
+  const mv = moves(R, d.id);
+  let m = ym(mv.length && mv[0].f < d.f ? mv[0].f : d.f), start = d.total;
+  const rows = [], end = ym(now);
+  for (let i = 0; m <= end && i < 600; i++, m = addM(m,1)) {
+    const inM = mv.filter(x => ym(x.f) === m);
+    const paid = sum(inM.filter(x => !x.cargo), x => x.a), added = sum(inM.filter(x => x.cargo), x => x.a);
+    const left = r2(start + added - paid);
+    rows.push({m, start, paid, added, left}); start = left;
+  }
+  return rows;
+}
+// Estado de la cuota del mes actual
+export function debtDue(R, d, now = ymd()) {
+  const left = debtLeft(R, d), m = ym(now), day = +now.slice(8,10);
+  if (left <= 0) return {s:'saldada', left:0, need:0};
+  const paid = sum(moves(R,d.id).filter(x => !x.cargo && ym(x.f) === m), x => x.a);
+  if (!d.cuota) return {s: paid ? 'pagada' : 'libre', left, need:0, paid};
+  const due = Math.min(d.dia || daysIn(m), daysIn(m));
+  const need = r2(Math.min(left, Math.max(0, d.cuota - paid)));
+  if (!need) return {s:'pagada', left, need:0, paid, due};
+  if (ym(d.f) === m && +d.f.slice(8,10) > due) return {s:'proxima', left, need:0, paid, due};
+  return {s: day > due ? 'vencida' : 'pendiente', left, need, paid, due, in: due - day};
+}
+
+export function month(R, m) {
+  const tx = live(R,'tx').filter(x => ym(x.f) === m), mv = live(R,'move').filter(x => ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del);
+  const of = k => sum(mv.filter(x => x.rk === k), x => x.a);
+  const o = {tx, inc: sum(tx.filter(x => x.t === 'ingreso'), x => x.a), exp: sum(tx.filter(x => x.t === 'gasto'), x => x.a), debt: of('debt'), goal: of('goal'), inv: of('inv')};
+  o.free = r2(o.inc - o.exp - o.debt - o.goal - o.inv);
+  o.cats = {};
+  for (const x of tx) if (x.t === 'gasto') o.cats[x.c] = r2((o.cats[x.c]||0) + x.a);
+  o.days = Array(daysIn(m)).fill(0);
+  for (const x of tx) if (x.t === 'gasto') { const i = +x.f.slice(8,10)-1; o.days[i] = r2(o.days[i] + x.a); }
+  return o;
+}
+
+// ---------- categorías y texto ----------
+const word = (hay, w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '($|[^a-z0-9])').test(hay);
+export function guess(desc, R = {}, t = 'gasto') {
+  const n = norm(desc);
+  if (!n) return t === 'ingreso' ? 'Sueldo' : 'Otros';
+  // Primero lo que la persona ya corrigió antes
+  const past = live(R,'tx').filter(x => x.t === t && norm(x.d) === n).sort((a,b) => b.u - a.u)[0];
+  if (past) return past.c;
+  if (t === 'ingreso') return /sueldo|salario|quincena|nomina|payroll/.test(n) ? 'Sueldo' : /venta|vendi/.test(n) ? 'Ventas' : /freelance|proyecto|cliente|extra/.test(n) ? 'Trabajos extra' : 'Otros ingresos';
+  let best = '', cat = 'Otros';
+  for (const [c, ws] of Object.entries(CATS)) for (const w of ws) if (w.length > best.length && word(n, w)) { best = w; cat = c; }
+  return cat;
+}
+const INC = /\b(sueldo|salario|quincena|nomina|cobre|me pagaron|ingreso|deposito|vendi|venta)\b/;
+// "café 5, uber 12.30 ayer, mercado 80" → tres movimientos
+export function parseText(text, R = {}, today = ymd()) {
+  const S = settings(R), out = [];
+  for (let part of String(text).split(/\n|;|,(?=\s)|\s+y\s+(?=\D+\d)/)) {
+    part = part.trim(); if (!part) continue;
+    const y = /\bayer\b/i.test(part), nums = part.match(/\d[\d.,]*/g);
+    if (!nums) continue;
+    const raw = nums[nums.length-1], a = num(raw);
+    if (!(a > 0)) continue;
+    const isBs = !!S.cur2 && (S.cur2 === 'VES' ? /\d\s*(bs|bolivares|ves)\b|\bbs\.?\s*\d/i.test(part) : new RegExp('\\b'+S.cur2+'\\b','i').test(part));
+    let d = part.slice(0, part.lastIndexOf(raw)) + ' ' + part.slice(part.lastIndexOf(raw)+raw.length);
+    d = d.replace(/\b(ayer|hoy|bs\.?|bolivares|ves|usd|eur|cop|mxn|dolares|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de)\s+/i,'').replace(/\s+(por|en|de|a)\s*$/i,'').trim();
+    const t = INC.test(norm(part)) ? 'ingreso' : 'gasto';
+    const dt = new Date(+today.slice(0,4), +today.slice(5,7)-1, +today.slice(8,10) - (y ? 1 : 0));
+    out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : 'Sin nombre', c: guess(d,R,t), f: ymd(dt)});
+  }
+  return out;
+}
+export function findDate(s, today = ymd()) {
+  let m = s.match(/\b(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})\b/), y, mo, d;
+  if (m) [, y, mo, d] = m.map(Number);
+  else if ((m = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/))) {
+    [, d, mo, y] = m.map(Number); if (y < 100) y += 2000;
+    if (mo > 12 && d <= 12) [d, mo] = [mo, d];
+  } else return '';
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  const f = `${y}-${p2(mo)}-${p2(d)}`;
+  return f <= today && y > 2000 ? f : '';
+}
+// Texto sacado de una foto sin IA: busca el TOTAL; si no hay, cada línea con monto.
+export function parseReceipt(text, R = {}, today = ymd()) {
+  const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+  const amt = l => { const m = l.match(/-?\d[\d.,]*[.,]\d{2}(?!\d)/g); return m ? Math.abs(num(m[m.length-1])) : NaN; };
+  const two = S.cur2 === 'VES' && /\bbs\.?\b/i.test(text), f = findDate(text, today) || today;
+  const tot = lines.filter(l => /total/i.test(l) && !/sub\s*-?\s*total|items|art[ií]culos/i.test(l)).map(amt).filter(x => x > 0);
+  if (tot.length) {
+    const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\d{5}/i.test(l)) || 'Compra';
+    return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), c:guess(d,R), f}];
+  }
+  return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
+    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) ? 'ingreso' : 'gasto';
+    return {t, a, two, d, c:guess(d,R,t), f:findDate(l,today) || f};
+  });
+}
+export const isDup = (R, x) => live(R,'tx').some(y => y.t === x.t && y.f === x.f && Math.abs(y.a - x.a) < .01 && (norm(y.d).slice(0,5) === norm(x.d).slice(0,5)));
+
+// ---------- recomendaciones ----------
+export function tips(R, now = ymd()) {
+  const S = settings(R), $ = n => money(n, S.cur), m = ym(now), day = +now.slice(8,10), cur = month(R,m), prev = month(R,addM(m,-1)), out = [];
+  const add = (w, i, h, p, go) => out.push({w, i, h, p, go});
+  const debts = live(R,'debt').filter(d => debtLeft(R,d) > 0);
+  for (const d of debts) {
+    const s = debtDue(R,d,now);
+    if (s.s === 'vencida') add(100,'alert',`La cuota de ${d.n} ya venció`,`Era el día ${s.due} y faltan ${$(s.need)}. Si ya la pagaste, regístrala.`,'deudas');
+    else if (s.s === 'pendiente' && s.in <= 7) add(90,'clock',`${d.n} vence ${s.in === 0 ? 'hoy' : s.in === 1 ? 'mañana' : `en ${s.in} días`}`,`Aparta ${$(s.need)} antes de gastar en otra cosa.`,'deudas');
+  }
+  if (cur.inc > 0 && cur.free < 0) add(95,'alert','Este mes está saliendo más de lo que entra',`Vas ${$(-cur.free)} por encima de tus ingresos.`,'movimientos');
+  if (!cur.inc && cur.exp > 0) add(80,'plus','Falta tu ingreso del mes','Agrégalo para saber cuánto te queda disponible de verdad.','movimientos');
+  for (const [c,b] of Object.entries(S.budgets||{})) if (b > 0) {
+    const x = cur.cats[c] || 0;
+    if (x > b) add(85,'alert',`Te pasaste del límite en ${c}`,`Llevas ${$(x)} de ${$(b)}.`,'movimientos');
+    else if (x >= b*.8) add(70,'clock',`Cerca del límite en ${c}`,`Te quedan ${$(b-x)} para lo que falta del mes.`,'movimientos');
+  }
+  // Mismo tramo del mes pasado, para comparar parejo
+  const same = {}; for (const x of prev.tx) if (x.t === 'gasto' && +x.f.slice(8,10) <= day) same[x.c] = (same[x.c]||0) + x.a;
+  const up = Object.entries(cur.cats).filter(([c,x]) => same[c] > 0 && x > same[c]*1.25 && x - same[c] > cur.exp*.05).sort((a,b) => (b[1]-same[b[0]]) - (a[1]-same[a[0]]))[0];
+  if (up) add(65,'up',`Gastaste más en ${up[0]}`,`${$(up[1])} frente a ${$(same[up[0]])} a esta altura del mes pasado.`,'movimientos');
+  const rep = {}; for (const x of cur.tx) if (x.t === 'gasto') (rep[norm(x.d)] ??= []).push(x);
+  const small = Object.values(rep).filter(v => v.length >= 4).map(v => ({d:v[0].d, n:v.length, a:sum(v,x=>x.a)})).sort((a,b) => b.a-a.a)[0];
+  if (small) add(50,'repeat',`${small.d}: ${small.n} veces este mes`,`En total suma ${$(small.a)}.`,'movimientos');
+  const rated = debts.filter(d => d.tasa > 0).sort((a,b) => b.tasa-a.tasa);
+  if (rated.length && debts.length > 1) add(60,'debt',`${rated[0].n} es tu deuda más cara`,`Cobra ${rated[0].tasa}% al año. Todo pago extra ahorra más intereses ahí que en las otras.`,'deudas');
+  for (const g of live(R,'goal')) {
+    const miss = r2((g.meta||0) - goalHas(R,g)); if (!g.meta) continue;
+    if (miss <= 0) { add(40,'check',`Llegaste a tu meta: ${g.n}`,`Ya tienes ${$(goalHas(R,g))}.`,'ahorros'); continue; }
+    if (g.fin && ym(g.fin) >= m) { const n = Math.max(1,(+g.fin.slice(0,4)-+m.slice(0,4))*12 + +g.fin.slice(5,7) - +m.slice(5,7)); add(45,'goal',`${g.n}: ${$(Math.ceil(miss/n*100)/100)} al mes`,`Con eso llegas en ${mName(g.fin,1)}. Te faltan ${$(miss)}.`,'ahorros'); }
+  }
+  if (cur.inc > 0 && !cur.goal && cur.free > 0 && day >= 10) add(55,'goal','Todavía no has ahorrado este mes',`Tienes ${$(cur.free)} disponibles. Aunque sea poco, aparta algo.`,'ahorros');
+  return out.sort((a,b) => b.w - a.w);
+}
+
+export function sample(now = ymd()) {
+  const R = {}, m = ym(now), D = +now.slice(8,10); let n = 0;
+  const put = o => { const id = o.id || 'ej' + (++n); R[id] = {id, u:1, ...o}; return id; };
+  const at = (mm,d) => `${mm}-${p2(Math.min(d, daysIn(mm)))}`;
+  const list = [['Alquiler',320,1],['Mercado',84.2,2],['Café',4.5,3],['Uber',7.8,4],['Netflix',9.99,5],['Internet',30,6],['Almuerzo',14,8],['Mercado',66.35,9],['Café',4.5,10],['Farmacia',18.4,11],['Uber',6.2,12],['Cena',32,13],['Café',5,15],['Zara',48,16],['Mercado',71.1,17],['Gym',35,18],['Cine',12,20],['Café',4.5,21],['Gasolina',20,22],['Uber',9.1,24]];
+  for (const [mm,f] of [[m,1],[addM(m,-1),.86]]) {
+    put({k:'tx',t:'ingreso',a:1450,d:'Sueldo',c:'Sueldo',f:at(mm,1)});
+    for (const [d,a,day] of list) if (mm !== m || day <= D) put({k:'tx',t:'gasto',a:r2(day === 1 || d === 'Netflix' ? a : a*f),d,c:guess(d),f:at(mm,day)});
+  }
+  if (D >= 15) put({k:'tx',t:'ingreso',a:260,d:'Proyecto extra',c:'Trabajos extra',f:at(m,15)});
+  const s = at(addM(m,-4),1);
+  const c = put({k:'debt',n:'Tarjeta Visa',total:1200,cuota:150,dia:28,tasa:24,f:s}), p = put({k:'debt',n:'Préstamo de mamá',total:600,cuota:50,dia:15,tasa:0,f:s});
+  [150,150,0,200].forEach((a,i) => a && put({k:'move',rk:'debt',ref:c,a,f:at(addM(m,i-4),20)}));
+  [50,50,50,50].forEach((a,i) => put({k:'move',rk:'debt',ref:p,a,f:at(addM(m,i-4),14)}));
+  if (D >= 14) put({k:'move',rk:'debt',ref:p,a:50,f:at(m,14)});
+  const v = put({k:'goal',n:'Viaje a la playa',base:180,meta:900,fin:at(addM(m,6),1),f:s}), e = put({k:'goal',n:'Fondo de emergencia',base:700,meta:2000,fin:'',f:s});
+  put({k:'move',rk:'goal',ref:v,a:120,f:at(addM(m,-1),5)}); put({k:'move',rk:'goal',ref:v,a:100,f:at(m,1)}); put({k:'move',rk:'goal',ref:e,a:80,f:at(m,1)});
+  const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:64.3,f:s}); put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:12,f:s});
+  put({k:'move',rk:'inv',ref:i,a:75,f:at(m,1)});
+  put({...DEFAULTS, u:1, budgets:{Restaurantes:80,Mercado:250}});
+  return R;
+}

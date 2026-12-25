@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" data-look="bosque">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://www.googleapis.com https://generativelanguage.googleapis.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Mío</title>
+<meta name="description" content="Tus gastos, deudas, ahorros e inversiones en un solo lugar.">
+<meta name="theme-color" content="#12372a">
+<meta name="apple-mobile-web-app-title" content="Mío">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="sheet"></dialog>
+<input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+<input type="file" id="restore" accept="application/json,.json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<noscript>Mío necesita JavaScript para funcionar.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

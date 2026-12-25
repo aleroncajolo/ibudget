@@ -1,0 +1,45 @@
+# Mío
+
+App de finanzas personales: gastos, deudas, ahorros e inversiones. Es una página web instalable, sin servidor y sin costos. Los datos de cada persona se quedan en su aparato y, si quiere, en su propio Google Drive.
+
+## Verla en esta compu
+
+```bash
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Luego abre http://localhost:4173
+
+## Instalarla (cuando ya tenga un enlace)
+
+- **iPhone:** abre el enlace en Safari → Compartir → Agregar a inicio.
+- **Android:** Chrome → menú ⋮ → Instalar app.
+- **Compu:** Chrome → ícono de instalar en la barra de dirección. En Safari: Archivo → Agregar al Dock.
+
+## Conectar Google Drive (una sola vez, lo hace quien administra la app)
+
+Necesita que la app ya tenga su enlace publicado.
+
+1. Entra a https://console.cloud.google.com y crea un proyecto llamado "Mio".
+2. Busca **Google Drive API** y toca **Habilitar**.
+3. En **Google Auth Platform**, configura la app: nombre "Mío", tu correo, público **Externo**.
+4. En **Acceso a los datos**, agrega el permiso `.../auth/drive.appdata`.
+5. En **Clientes**, crea uno de tipo **Aplicación web**:
+   - Orígenes de JavaScript: `https://TU-USUARIO.github.io`
+   - URI de redireccionamiento: el enlace completo de la app, con la barra final.
+6. Copia el **ID de cliente** (no el secreto) y pégalo en `js/config.js`.
+7. En **Público**, publica la app para que la use cualquiera. Mientras esté "En prueba", solo entran los correos que agregues ahí. Google puede pedir una verificación básica.
+
+La app solo ve su propio archivo dentro de Drive, nada más.
+
+## Fotos
+
+- **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
+- **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes, en cada aparato. Las fotos se envían a Google.
+
+## Archivos
+
+- `js/core.js` datos, cálculos, categorías y recomendaciones
+- `js/ai.js` lectura de fotos · `js/drive.js` sincronización · `js/app.js` pantallas
+- `style.css` diseño, del teléfono hacia la compu
+- Al publicar cambios grandes, sube el número `V` en `sw.js`.
