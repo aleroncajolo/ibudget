@@ -69,7 +69,7 @@ export async function sync(onRemote, makeSheet) {
   // La hoja es un extra: si falla, los datos ya están a salvo.
   let sheetOk = true;
   try { const x = makeSheet(R); if (sheet) await put(sheet.id, x, XLSX); else sheet = await create({tipo:'hoja', name:'Mis finanzas', mimeType:'application/vnd.google-apps.spreadsheet', parents:[folder.id]}, x, XLSX); } catch { sheetOk = false; }
-  const old = info(); let email = old.email;
-  if (!email) try { email = (await (await api('drive/v3/about?fields=user(emailAddress)')).json()).user?.emailAddress; } catch {}
-  localStorage.setItem(INFO, JSON.stringify({email, folder:folder.webViewLink || old.folder, sheet:sheet?.webViewLink || old.sheet, sheetOk, at:Date.now()}));
+  const old = info(); let {email, name} = old;
+  if (!email) try { const u = (await (await api('drive/v3/about?fields=user(emailAddress,displayName)')).json()).user; email = u?.emailAddress; name = u?.displayName; } catch {}
+  localStorage.setItem(INFO, JSON.stringify({email, name, folder:folder.webViewLink || old.folder, sheet:sheet?.webViewLink || old.sheet, sheetOk, at:Date.now()}));
 }

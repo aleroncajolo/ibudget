@@ -167,8 +167,15 @@ function render(top) {
 }
 function go(v) { view = V[v] ? v : 'inicio'; history.replaceState(null,'','#'+view); render(true); }
 
+const gbtn = `<button type="button" class="gbtn" data-a="conectar"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>Continuar con Google</button>`;
+// Persona nueva que entró con Google: solo falta la moneda y, si quiere, su ingreso.
+function firstSheet() {
+  const name = (Drive.info().name || '').split(' ')[0];
+  open(name ? `¡Hola, ${esc(name)}!` : '¡Hola!', `<p class="mute">Tu Google Drive quedó conectado. Dos datos más y empezamos.</p>${F('f-c','Moneda principal',curSel('f-c','USD'))}${F('f-i','¿Cuánto te entra al mes?',N('f-i'),'Opcional')}${foot('Empezar')}`, () => {
+    const inc = amount('f-i',1); if (isNaN(inc)) return fail('Revisa el monto.'); begin(name, val('f-c'), inc); done(); });
+}
 function welcome() {
-  app.innerHTML = `<div class="hello"><div class="art" aria-hidden="true"><div class="c1"><small>Disponible</small><b>$602.36</b></div><div class="c2"></div><div class="c3">${ico('check')} Cuota pagada</div></div><div class="in"><h1>Tu dinero, claro y en un solo lugar</h1><p>Gastos, deudas, ahorros e inversiones. Gratis y sin crear una cuenta: tus datos se quedan contigo.</p><form id="hola"><label for="h-n">¿Cómo te llamas?</label><input id="h-n" autocomplete="given-name" maxlength="30"><label for="h-c">Moneda principal</label>${curSel('h-c','USD')}<label for="h-i">¿Cuánto te entra al mes? <small>Opcional</small></label><input id="h-i" inputmode="decimal" autocomplete="off" placeholder="0.00"><button class="b dark full">Empezar</button>${btn('demo','Ver primero con datos de ejemplo','link full')}${Drive.available ? btn('drive','Ya la uso: traer mis datos de Drive','link full') : btn('restaurar','Ya la uso: abrir una copia','link full')}</form></div></div>`;
+  app.innerHTML = `<div class="hello"><div class="art" aria-hidden="true"><div class="c1"><small>Disponible</small><b>$602.36</b></div><div class="c2"></div><div class="c3">${ico('check')} Cuota pagada</div></div><div class="in"><h1>Tu dinero, claro y en un solo lugar</h1><p>Gastos, deudas, ahorros e inversiones. Gratis y sin crear una cuenta: tus datos se quedan contigo.</p>${Drive.available ? `${gbtn}<p class="fine">Tus datos se guardan en tu propio Drive y los ves en todos tus aparatos.</p><div class="or">o sin cuenta</div>` : ''}<form id="hola"><label for="h-n">¿Cómo te llamas?</label><input id="h-n" autocomplete="given-name" maxlength="30"><label for="h-c">Moneda principal</label>${curSel('h-c','USD')}<label for="h-i">¿Cuánto te entra al mes? <small>Opcional</small></label><input id="h-i" inputmode="decimal" autocomplete="off" placeholder="0.00"><button class="b dark full">Empezar</button>${btn('demo','Ver primero con datos de ejemplo','link full')}${btn('restaurar','Abrir una copia guardada','link full')}</form><p class="fine"><a href="privacidad.html">Privacidad</a></p></div></div>`;
 }
 
 // ---------- hojas (formularios) ----------
@@ -318,7 +325,7 @@ function settingsSheet() {
   <h3>Tus datos</h3>${Drive.available ? btn('drive',ico('folder')+(Drive.enabled() ? 'Ver mi conexión con Drive' : 'Conectar Google Drive'),'dark') : '<p class="mute">Se guardan en este aparato. La conexión con Google Drive se está preparando; mientras tanto puedes pasar tus datos con una copia.</p>'}
   <div class="acts">${btn('copia','Guardar una copia')}${btn('restaurar','Abrir una copia')}${btn('excel','Descargar en Excel')}</div>
   <h3>Compartir</h3><p class="mute">Manda el enlace de la app. Cada persona ve solo sus propios datos.</p>${btn('compartir',ico('share')+'Compartir la app')}
-  <hr>${btn('todo','Borrar todos mis datos de este aparato','link bad')}`, () => {
+  <p class="mute"><a href="privacidad.html">Privacidad</a></p><hr>${btn('todo','Borrar todos mis datos de este aparato','link bad')}`, () => {
     const rate = amount('s-r',1), c2 = val('s-2'); if (isNaN(rate)) return fail('Revisa la tasa.'); if (c2 && c2 === val('s-c')) return fail('La segunda moneda debe ser distinta.'); if (c2 && !rate) return fail('Escribe la tasa de cambio.');
     save({...S(), name:val('s-n'), cur:val('s-c'), cur2:c2, rate}); done('Ajustes guardados');
   });
@@ -342,7 +349,7 @@ function driveSheet(ok) {
   const i = Drive.info(), on = Drive.enabled(); if (!Drive.available) return settingsSheet();
   open(ok === true ? '¡Listo, quedó conectado!' : on ? 'Tu Google Drive' : 'Conecta tu Google Drive', `<div class="dart" aria-hidden="true"><div class="tab"></div><div class="fold"><b>ibudget</b></div><div class="doc d1">${ico('sheet')}Mis finanzas</div><div class="doc d2">${ico('cloud')}Datos</div></div>
   ${on ? `<p>${i.email ? `Conectado con <b>${esc(i.email)}</b>. ` : ''}Todo lo que anotes se guarda solo.</p>${i.sheetOk === false ? '<p class="err">Tus datos están guardados, pero la hoja “Mis finanzas” no se pudo actualizar esta vez.</p>' : ''}<div class="acts">${link(i.sheet,'Abrir mi hoja','dark')}${link(i.folder,'Ver la carpeta')}</div><div class="acts">${btn('sync','Sincronizar ahora')}${btn('desconectar','Desconectar','link bad')}</div>`
-  : `<ul class="pts"><li>${ico('folder')}<span><b>Una carpeta “ibudget”</b> aparece en tu Drive.</span></li><li>${ico('sheet')}<span><b>Una hoja “Mis finanzas”</b> con tu resumen, siempre al día.</span></li><li>${ico('check')}<span><b>Lo mismo en todos tus aparatos.</b> La app solo ve lo que ella crea, nada más de tu Drive.</span></li></ul>${btn('conectar','Conectar con Google','dark full')}`}`);
+  : `<ul class="pts"><li>${ico('folder')}<span><b>Una carpeta “ibudget”</b> aparece en tu Drive.</span></li><li>${ico('sheet')}<span><b>Una hoja “Mis finanzas”</b> con tu resumen, siempre al día.</span></li><li>${ico('check')}<span><b>Lo mismo en todos tus aparatos.</b> La app solo ve lo que ella crea, nada más de tu Drive.</span></li></ul>${gbtn}`}`);
 }
 const link = (u, t, c = '') => /^https:\/\/[a-z]+\.google\.com\//.test(u || '') ? `<a class="b ${c}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
 const ask = (t, p, yes, a, d = '') => open(t, `<p>${p}</p><div class="acts">${btn(a,yes,'danger',d)}${btn('cerrar','Cancelar')}</div>`);
@@ -350,7 +357,8 @@ const ask = (t, p, yes, a, d = '') => open(t, `<p>${p}</p><div class="acts">${bt
 let tt, undo = null;
 function toast(t, fn) { undo = fn || null; const el = $('#toast'); el.innerHTML = `<span>${esc(t)}</span>${fn ? btn('deshacer','Deshacer','link') : ''}`; el.className = 'on'; if (el.showPopover) { el.popover = 'manual'; try { el.hidePopover(); } catch {} try { el.showPopover(); } catch {} } clearTimeout(tt); tt = setTimeout(() => { el.className = ''; try { el.hidePopover(); } catch {} }, fn ? 7000 : 3000); }
 function remove(id) { const x = R[id]; if (!x) return; save({...x, del:1}); done(); toast('Borrado', () => { save(x); render(); }); }
-function start(name, c, inc) { R = {}; demo = false; localStorage.removeItem(LS); R.set = {...C.DEFAULTS, name, cur:c, u:1}; if (inc > 0) { const id = C.uid(); R[id] = {id, k:'tx', t:'ingreso', a:C.r2(inc), d:'Sueldo', c:'Sueldo', f:C.ymd(), u:Date.now()}; } store(); queueSync(); navigator.storage?.persist?.(); go('inicio'); }
+function begin(name, c, inc) { R.set = {...C.DEFAULTS, name, cur:c, u:1}; if (inc > 0) { const id = C.uid(); R[id] = {id, k:'tx', t:'ingreso', a:C.r2(inc), d:'Sueldo', c:'Sueldo', f:C.ymd(), u:Date.now()}; } store(); queueSync(); navigator.storage?.persist?.(); }
+function start(name, c, inc) { R = {}; demo = false; localStorage.removeItem(LS); begin(name, c, inc); go('inicio'); }
 
 // ---------- acciones ----------
 const A = {
@@ -403,7 +411,7 @@ const isBack = back === 'ok' || back === 'nuevo';
 if (back === 'nuevo' && demo) { R = {}; demo = false; }
 if (!had && isBack) store();
 if (!Drive.renew()) {
-  if (had || isBack) { render(); doSync().then(() => { if (back === 'nuevo' && Drive.info().folder && !syncMsg) driveSheet(true); }); } else welcome();
+  if (had || isBack) { render(); doSync().then(() => { if (back !== 'nuevo') return; if (!R.set) firstSheet(); else if (!syncMsg) driveSheet(true); }); } else welcome();
   if (back && !isBack) toast(back);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
