@@ -36,6 +36,12 @@ const bal = (t, S) => { const x = C.parseBalance(t, S || {}, '2026-03-05'); retu
 eq(bal('Mi cuenta\nValor total\n$12,345.67\n+$234.10 (1.9%)\nEfectivo disponible $20,000.00'),[12345.67,false],'saldo debajo del título');
 eq(bal('Portfolio value $1,020.50\nAAPL $800.00\n+2.5%'),[1020.5,false],'saldo en la misma línea'); eq(bal('BTC\n$310.20\nETH\n$95.00'),[310.2,false],'sin título, el mayor');
 eq(bal('Saldo total Bs 45.300,20',{set:{...C.DEFAULTS,cur2:'VES',rate:40}}),[45300.2,true],'bolívares'); eq(bal('hola 12:30 5%'),null,'sin montos');
+const de = t => { const x = C.parseDebt(t); return x && [x.a,x.cuota,x.dia,x.tasa]; };
+eq(de('Banco Uno\nLímite de crédito $5,000.00\nSaldo actual $1,240.55\nPago mínimo $62.00\nFecha límite de pago 28/01/2027\nTasa anual 24.5%'),[1240.55,62,28,24.5],'estado de cuenta');
+eq(de('Cuota\n$50.00\nSaldo pendiente\n$350.00'),[350,50,0,0],'préstamo con montos debajo'); eq(de('hola'),null,'sin deuda');
+const pa = t => { const x = C.parsePay(t,{},'2026-03-05'); return x && [x.a,x.f]; }; eq([pa('Transferencia exitosa\nMonto\n$150.00\nFecha 02/03/2026'),pa('Pago realizado $75.25')],[[150,'2026-03-02'],[75.25,'2026-03-05']],'comprobante');
+const YR = {}; [['a',10,'2026-01-05'],['b',5.5,'2026-01-20'],['c',20,'2026-03-01'],['d',99,'2025-12-31']].forEach(([id,a,f]) => YR[id] = {id,k:'tx',t:'gasto',a,c:'Mercado',d:'x',f}); YR.e = {id:'e',k:'tx',t:'ingreso',a:500,c:'Sueldo',d:'x',f:'2026-01-01'};
+const yc = C.yearCats(YR,2026); eq([Object.keys(yc),yc.Mercado.months.slice(0,3),yc.Mercado.total,yc.Mercado.avg],[['Mercado'],[15.5,0,20],35.5,17.75],'categoría por mes y año'); eq([C.yearCats(YR,2025).Mercado.total,C.firstYear(YR)],[99,2025],'año anterior aparte');
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
 eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(C.live(s,'inv'), i => C.invVal(s,i)),1401.3,'ejemplo de inversiones'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
 print(JSON.stringify({...mo,tx:0,days:0})); print(C.tips(s,'2026-12-25').map(t=>'- '+t.h+' | '+t.p).join('\n'));

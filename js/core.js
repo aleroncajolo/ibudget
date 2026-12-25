@@ -140,6 +140,15 @@ export function month(R, m) {
   return o;
 }
 
+// Gasto de un año por categoría: {Mercado:{months:[12], total, n (meses con gasto), avg}}
+export function yearCats(R, y) {
+  const o = {};
+  for (const x of live(R,'tx')) if (x.t === 'gasto' && x.f.slice(0,4) === String(y)) { const c = o[x.c] ??= {months:Array(12).fill(0)}, i = +x.f.slice(5,7)-1; c.months[i] = r2(c.months[i] + x.a); }
+  for (const c of Object.values(o)) { c.total = sum(c.months, v => v); c.n = c.months.filter(v => v > 0).length; c.avg = r2(c.total / c.n); }
+  return o;
+}
+export const firstYear = R => Math.min(+ymd().slice(0,4), ...live(R,'tx').map(x => +x.f.slice(0,4)));
+
 // ---------- categorías y texto ----------
 const word = (hay, w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '($|[^a-z0-9])').test(hay);
 export const guess = (desc, R, t) => classify(desc, R, t).c;
@@ -200,10 +209,26 @@ export function parseReceipt(text, R = {}, today = ymd()) {
     return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f};
   });
 }
+// Montos de una línea: con símbolo, decimales o miles; sin porcentajes, fechas ni ganancias con signo
+const amts = l => [...(l || '').matchAll(/([+\-−]\s*)?([$€£]|\b(?:bs|usd|eur)\b\.?)?\s*(\d[\d.,]*)(\s*%)?/gi)].filter(m => !m[1] && !m[4] && (m[2] || /[.,]\d{2}$/.test(m[3]) || /\d[.,]\d{3}/.test(m[3])) && !/^\d{1,2}[.]\d{1,2}[.]\d{2,4}$/.test(m[3])).map(m => num(m[3])).filter(x => x > 0);
+// Estado de cuenta de una deuda leído sin IA
+export function parseDebt(text, R = {}) {
+  const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean), no = /disponible|available|limite de credito|credit limit|anterior|previous/;
+  const near = (want, get, bad = no) => { for (const [i,l] of lines.entries()) { const n = norm(l); if (want.test(n) && !bad.test(n)) { const v = get(l) || get(lines[i+1] || ''); if (v) return v; } } return 0; };
+  const amt = l => amts(l)[0], min = /minimo|minimum|cuota|pago mensual|monthly payment/;
+  const cuota = near(min, amt), skip = new RegExp(no.source + '|' + min.source);
+  const a = near(/saldo (total|actual|pendiente|al corte|insoluto)|deuda total|total adeudado|(current|new|outstanding|statement) balance/, amt, skip) || near(/saldo|balance|deuda|adeud|total/, amt, skip) || Math.max(0, ...lines.filter(l => !no.test(norm(l))).flatMap(amts));
+  const due = near(/vence|vencimiento|fecha limite|limite de pago|due|pagar antes/, l => findDate(l,'2999-12-31'), /^$/), tasa = near(/tasa|interes|\bapr\b|\btea\b|\btna\b|rate/, l => num(l.match(/(\d[\d.,]*)\s*%/)?.[1]), /^$/);
+  return a ? {a:r2(a), cuota:cuota < a ? r2(cuota) : 0, dia:due ? +due.slice(8,10) : 0, tasa:tasa > 0 && tasa < 1000 ? tasa : 0, n:'', two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:''} : null;
+}
+// Comprobante de un pago o transferencia leído sin IA
+export function parsePay(text, R = {}, today = ymd()) {
+  const S = settings(R), l = parseReceipt(text,R,today), a = Math.max(0, ...(l.length ? l.map(x => x.a) : text.split('\n').flatMap(amts)));
+  return a ? {a:r2(a), two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text,today) || today} : null;
+}
 // Foto de una cuenta de inversión leída sin IA: el monto junto a "valor total", "saldo", etc.; si no, el más grande.
 export function parseBalance(text, R = {}, today = ymd()) {
   const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean);
-  const amts = l => [...(l || '').matchAll(/([+\-−]\s*)?([$€£]|\b(?:bs|usd|eur)\b\.?)?\s*(\d[\d.,]*)(\s*%)?/gi)].filter(m => !m[1] && !m[4] && (m[2] || /[.,]\d{2}$/.test(m[3]) || /\d[.,]\d{3}/.test(m[3])) && !/^\d{1,2}[.]\d{1,2}[.]\d{2,4}$/.test(m[3])).map(m => num(m[3])).filter(x => x > 0);
   const strong = /(valor|saldo|balance|patrimonio|value|equity)\s*(total|de (la|tu) cuenta|actual|neto|del portafolio)?|total\s*(balance|value|equity)|portafolio|portfolio/, bad = /disponible|available|efectivo|cash|ganancia|gain|rendimiento|aportad|invertid[oa]|deposit/;
   let a = 0;
   for (const want of [l => strong.test(l) && /total|cuenta|portafolio|portfolio|patrimonio|net/.test(l), l => strong.test(l), l => /\btotal\b/.test(l)]) {
@@ -258,6 +283,7 @@ export function tips(R, now = ymd()) {
   for (const [c,b] of Object.entries(S.budgets||{})) if (b > 0) {
     const x = cur.cats[c] || 0;
     if (x > b) add(85,'alert',`Te pasaste del límite en ${c}`,`Llevas ${$(x)} de ${$(b)}.`,'movimientos');
+    else if (x === b) add(35,'check',`Usaste todo lo de ${c}`,`Llegaste justo a los ${$(b)} que planeaste.`,'movimientos');
     else if (x >= b*.8) add(70,'clock',`Cerca del límite en ${c}`,`Te quedan ${$(b-x)} para lo que falta del mes.`,'movimientos');
   }
   // Mismo tramo del mes pasado, para comparar parejo

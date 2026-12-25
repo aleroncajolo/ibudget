@@ -1,5 +1,5 @@
 // Arma una hoja de cálculo .xlsx sin librerías. Google Drive la convierte en Google Sheets.
-import {live, settings, month, addM, ym, ymd, mName, moves, debtLeft, debtMonths, debtDue, goalHas, invIn, invVal, events, plan, sum, r2, SYM} from './core.js';
+import {live, settings, month, addM, ym, ymd, mName, moves, debtLeft, debtMonths, debtDue, goalHas, invIn, invVal, events, yearCats, MONTHS, plan, sum, r2, SYM} from './core.js';
 const x = s => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const T = new Uint32Array(256).map((_,n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
 const crc = b => { let c = -1; for (const v of b) c = T[(c ^ v) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
@@ -34,6 +34,7 @@ export function book(R, now = ymd()) {
       H(['Últimos 6 meses','Entró','Salió','Quedó']), ...[0,1,2,3,4,5].map(i => { const k = addM(m,-i), o = month(R,k); return [cap(mName(k,1)), $(o.inc), $(r2(o.inc-o.free)), B(o.free)]; }), [],
       [N('ibudget actualiza esta hoja sola. Los cambios que hagas aquí no vuelven a la app.')]]},
     {name:'Movimientos', title:'Movimientos', widths:[14,34,20,14,18], freeze:3, rows:[H(['Fecha','Descripción','Categoría','Tipo','Monto']), ...live(R,'tx').sort((a,b) => a.f < b.f ? 1 : -1).map(t => [D(t.f), t.d, t.c, t.t === 'ingreso' ? 'Ingreso' : 'Gasto', $(t.t === 'ingreso' ? t.a : -t.a)])]},
+    {name:'Categorías', title:`Gastos por categoría · ${m.slice(0,4)}`, widths:[24,...Array(12).fill(13),16], freeze:3, rows:[H(['Categoría',...MONTHS.map(n => cap(n.slice(0,3))),'Año']), ...Object.entries(yearCats(R,m.slice(0,4))).sort((a,b) => b[1].total-a[1].total).map(([k,o]) => [k, ...o.months.map(v => v ? $(v) : ''), B(o.total)])]},
     {name:'Deudas', title:'Deudas', widths:[30,18,18,18,18], rows:debts.length ? debts.flatMap(d => [[X(d.n), X(''), X(''), X(debtDue(R,d,now).s === 'saldada' ? 'Saldada' : 'Debes hoy'), B(Math.max(0,debtLeft(R,d)))], H(['Mes','Debías','Compras nuevas','Pagaste','Quedó']), ...debtMonths(R,d,now).reverse().map(o => [cap(mName(o.m,1)), $(o.start), $(o.added), $(o.paid), $(o.left)]), []]) : [[N('Todavía no hay deudas.')]]},
     {name:'Ahorros', title:'Ahorros', widths:[30,18,18,16,18], freeze:3, rows:[H(['Meta','Tienes','Objetivo','Avance','Para']), ...goals.map(g => [g.n, B(goalHas(R,g)), g.meta ? $(g.meta) : '', g.meta ? cell(goalHas(R,g)/g.meta,8) : '', g.fin ? cap(mName(g.fin,1)) : ''])]},
     {name:'Inversiones', title:'Inversiones', widths:[30,18,18,18,18], freeze:3, rows:[H(['Inversión','Tipo','Pusiste','Vale hoy','Ganancia']), ...inv.map(i => [i.n, i.tipo, $(invIn(R,i)), B(invVal(R,i)), $(r2(invVal(R,i)-invIn(R,i)))])]},
