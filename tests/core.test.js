@@ -40,6 +40,30 @@ const de = t => { const x = C.parseDebt(t); return x && [x.a,x.cuota,x.dia,x.tas
 eq(de('Banco Uno\nLímite de crédito $5,000.00\nSaldo actual $1,240.55\nPago mínimo $62.00\nFecha límite de pago 28/01/2027\nTasa anual 24.5%'),[1240.55,62,28,24.5],'estado de cuenta');
 eq(de('Cuota\n$50.00\nSaldo pendiente\n$350.00'),[350,50,0,0],'préstamo con montos debajo'); eq(de('hola'),null,'sin deuda');
 const pa = t => { const x = C.parsePay(t,{},'2026-03-05'); return x && [x.a,x.f]; }; eq([pa('Transferencia exitosa\nMonto\n$150.00\nFecha 02/03/2026'),pa('Pago realizado $75.25')],[[150,'2026-03-02'],[75.25,'2026-03-05']],'comprobante');
+// Fijos
+eq([C.nextDate('2026-01-31','1',31),C.nextDate('2026-02-28','1',31),C.nextDate('2026-12-10','12',10),C.nextDate('2026-12-29','semana')],['2026-02-28','2026-03-31','2027-12-10','2027-01-05'],'fechas que se repiten');
+eq([C.nextDate('2026-02-05','quincena'),C.nextDate('2026-02-15','quincena'),C.nextDate('2026-02-28','quincena')],['2026-02-15','2026-02-28','2026-03-15'],'quincenas');
+const FX = {r:{id:'r',k:'fix',t:'gasto',n:'Alquiler',a:300,c:'Casa',cada:'1',dia:5,f:'2026-02-05'}}, due = (R, n) => C.fixDue(R,n).map(e => [e.f,e.due]);
+eq(due(FX,'2026-03-04'),[['2026-02-05',true],['2026-03-05',false]],'pendiente y por venir'); eq(due(FX,'2026-01-20'),[],'todavía no empieza');
+eq(due({...FX,'r:2026-02-05':{id:'r:2026-02-05',k:'tx',t:'gasto',d:'Alquiler',a:300,c:'Casa',f:'2026-02-05'}},'2026-03-06'),[['2026-03-05',true]],'confirmado no vuelve');
+const sk = {id:'r:2026-02-05',k:'tx',t:'gasto',d:'Alquiler',a:300,c:'Casa',f:'2026-02-05',del:1}; eq([due({...FX,[sk.id]:sk},'2026-02-10').length,due({...FX,[sk.id]:{...sk,open:1}},'2026-02-10').length],[0,1],'saltar y deshacer');
+eq(due({...FX,m:{id:'m',k:'tx',t:'gasto',d:'ALQUILER febrero',a:310,c:'Casa',f:'2026-02-03'}},'2026-02-10'),[],'si ya se anotó a mano no se duplica');
+eq([C.fixMonthly({}, {a:480,cada:'12'}),C.fixMonthly({}, {a:100,cada:'quincena'}),C.fixMonthly({set:{...C.DEFAULTS,cur2:'VES',rate:40}}, {a:400,two:1,cada:'1'})],[40,200,10],'equivalente al mes');
+eq(due({r:{...FX.r,end:'2026-03-01'}},'2026-04-10'),[],'cancelado desde marzo: febrero ya salió de los dos meses'); eq(due({r:{...FX.r,end:'2026-03-01'}},'2026-03-10'),[['2026-02-05',true]],'cancelar no borra lo anterior');
+const wk = {id:'w',k:'fix',t:'gasto',n:'Clases',a:10,c:'Otros',cada:'semana',f:'2026-03-02'}, wm = C.fixMonth({w:wk},wk,'2026-03'), WP = {w:wk}; wm.forEach(f => WP['w:'+f] = {id:'w:'+f,k:'tx',del:1,skip:1,f,a:0});
+eq([wm.length,due(WP,'2026-03-20').length,due(WP,'2026-04-01')[0][0],C.fixPaused(WP,wk,'2026-03-20').length,C.fixPaused(WP,wk,'2026-04-20').length],[5,0,'2026-04-06',5,0],'pausar solo ese mes');
+eq([C.fixResume({...FX.r,end:'2026-03-01'},'2026-06-10').f,C.fixResume({...FX.r,end:'2026-03-01'},'2026-06-10').end,C.fixes({r:{...FX.r,end:'2026-03-01'}}).length],['2026-07-05',undefined,0],'reactivar sigue desde hoy');
+const ID = {}; [['Gym',35,'2026-01-10'],['Gym',35,'2026-02-10'],['Café',4,'2026-01-03'],['Café',4,'2026-01-09'],['Café',4,'2026-02-03'],['Luz',20,'2026-01-08'],['Luz',60,'2026-02-08']].forEach(([d,a,f],i) => ID[i] = {id:''+i,k:'tx',t:'gasto',d,a,c:'Otros',f});
+eq(C.fixIdeas(ID,'2026-02-20').map(i => i.x.d),['Gym'],'detecta lo que parece fijo'); eq(C.fixIdeas({...ID,x:{id:'x',k:'fix',t:'gasto',n:'gym',a:35,cada:'1',f:'2026-03-10'}},'2026-02-20'),[],'no sugiere lo que ya es fijo');
+eq(C.fixDue(C.sample('2026-12-25'),'2026-12-25').map(e => [e.x.n,e.due]),[['iCloud',true],['Plan del teléfono',false]],'ejemplo de fijos');
+// Repetidos
+const T = (id,d,a,f,o) => ({id,k:'tx',t:'gasto',d,a,c:'Otros',f,u:1,...o}), DR = {a:T('a','Café',4.5,'2026-03-03'), b:T('b','Mi súper',66.35,'2026-03-05'), c:T('c','Almuerzo',12,'2026-03-05',{s:'REST EL PATIO'}), v:{id:'v',k:'debt',n:'Visa',total:500,cuota:50,dia:10,f:'2026-01-01'}, w:{id:'w',k:'move',rk:'debt',ref:'v',a:50,f:'2026-03-08'}};
+const dp = (...l) => C.findDups(DR, l.map(([d,a,f,o]) => ({t:'gasto',d,a,f,...o}))).map(x => x && [x.id,x.sure]);
+eq(dp(['CAFE',4.5,'2026-03-03'],['Café',4.5,'2026-03-03'],['Café',4.5,'2026-03-04']),[['a',true],null,null],'uno a uno: los otros cafés sí se guardan');
+eq(dp(['Cafe',4.5,'2026-03-05'],['Excelsior Gama',66.35,'2026-03-05'],['Rest El Patio',12,'2026-03-05']),[['a',false],['b',false],['c',true]],'pregunta si cambia fecha o nombre; recuerda el nombre de la foto');
+eq(dp(['Taxi',12,'2026-03-05'],['Pago tarjeta',50,'2026-03-09'],['Café',4.5,'2026-03-20'],['Café',4.6,'2026-03-03']),[['c',false],['w',false],null,null],'pago de deuda ya registrado; otra fecha u otro monto no');
+eq(dp(['Café',4.5,'2026-03-10',{nof:true}]),[['a',false]],'foto sin fecha: pregunta'); eq(C.findDups({x:T('x','Pan',2,'2026-03-03',{o:{a:80,c:'VES',r:40}})},[{t:'gasto',d:'Pan',a:80,two:true,f:'2026-03-03'}])[0].sure,true,'misma compra en bolívares');
+eq([C.dupForm(DR,'move',{a:50,f:'2026-03-09'},{ref:'v',s:'pago'}),C.dupForm(DR,'move',{a:50,f:'2026-04-09'},{ref:'v',s:'pago'}),C.dupForm(DR,'debt',{a:900,n:'Visa Oro'}),C.dupForm(DR,'debt',{a:900,n:'Mamá'})],['Visa: $50.00 el 8 mar','','Visa: debes $450.00',''],'repetidos en pagos y deudas');
 const YR = {}; [['a',10,'2026-01-05'],['b',5.5,'2026-01-20'],['c',20,'2026-03-01'],['d',99,'2025-12-31']].forEach(([id,a,f]) => YR[id] = {id,k:'tx',t:'gasto',a,c:'Mercado',d:'x',f}); YR.e = {id:'e',k:'tx',t:'ingreso',a:500,c:'Sueldo',d:'x',f:'2026-01-01'};
 const yc = C.yearCats(YR,2026); eq([Object.keys(yc),yc.Mercado.months.slice(0,3),yc.Mercado.total,yc.Mercado.avg],[['Mercado'],[15.5,0,20],35.5,17.75],'categoría por mes y año'); eq([C.yearCats(YR,2025).Mercado.total,C.firstYear(YR)],[99,2025],'año anterior aparte');
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');

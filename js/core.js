@@ -8,6 +8,9 @@
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
 //   k:'val'  foto del valor     {ref, a, f, t, via?:'foto'}   cuánto valía una inversión ese día
 //   (t = momento en que se anotó; ordena lo que pasó el mismo día)
+//   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda}
+//            al confirmarlo nace un 'tx' con id `${fix.id}:${fecha}`; borrado = ese mes no (skip:1 = pausado, open:1 = volver a proponer)
+//            end:'AAAA-MM-01' = cancelado desde ese mes
 //   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
 export const CATS = {
@@ -149,6 +152,51 @@ export function yearCats(R, y) {
 }
 export const firstYear = R => Math.min(+ymd().slice(0,4), ...live(R,'tx').map(x => +x.f.slice(0,4)));
 
+// ---------- fijos: lo que se repite ----------
+export const CADA = [['1','Cada mes'],['quincena','Cada quincena'],['semana','Cada semana'],['2','Cada 2 meses'],['3','Cada 3 meses'],['6','Cada 6 meses'],['12','Cada año']];
+const plusD = (f, n) => ymd(new Date(+f.slice(0,4), +f.slice(5,7)-1, +f.slice(8,10)+n));
+export function nextDate(f, cada, dia) {
+  const m = ym(f), d = +f.slice(8,10), last = daysIn(m);
+  if (cada === 'semana') return plusD(f,7);
+  if (cada === 'quincena') return d < 15 ? `${m}-15` : d < last ? `${m}-${last}` : `${addM(m,1)}-15`;
+  const n = addM(m, +cada || 1); return `${n}-${p2(Math.min(dia || d, daysIn(n)))}`;
+}
+const alike = (a, b) => { a = norm(a); b = norm(b); return a === b || Math.min(a.length,b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)); };
+// Ya confirmado, saltado, o anotado aparte (a mano o por foto) cerca de esa fecha
+function settled(R, x, f) {
+  const o = R[x.id + ':' + f]; if (o && !o.open) return true;
+  const w = x.cada === 'semana' ? 2 : 5, a = plusD(f,-w), b = plusD(f,w);
+  return live(R,'tx').some(t => t.t === x.t && t.f >= a && t.f <= b && !t.id.startsWith(x.id + ':') && alike(t.d, x.n));
+}
+function pendDates(R, x, from, to, max = 99) {
+  const out = []; for (let f = x.f, i = 0; f <= to && !(x.end && f >= x.end) && i < 3000 && out.length < max; i++, f = nextDate(f, x.cada, x.dia)) if (f >= from && !settled(R,x,f)) out.push(f);
+  return out;
+}
+// Lo que falta por confirmar: hasta dos meses atrás y lo que queda de este mes
+export function fixDue(R, now = ymd()) {
+  const end = `${ym(now)}-${daysIn(ym(now))}`, from = plusD(now,-62);
+  return live(R,'fix').flatMap(x => pendDates(R,x,from,end).map(f => ({x, f, due:f <= now}))).sort((a,b) => a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
+}
+export const fixNext = (R, x, now = ymd()) => pendDates(R, x, plusD(now,-62), plusD(now,800), 1)[0] || x.f;
+// Fechas de ese mes que faltan: pausar las salta todas
+export const fixMonth = (R, x, m) => pendDates(R, x, `${m}-01`, `${m}-${daysIn(m)}`);
+export const fixPaused = (R, x, now = ymd()) => Object.values(R).filter(o => o.skip && o.del && !o.open && o.id.startsWith(x.id + ':') && ym(o.id.slice(-10)) >= ym(now)).sort((a,b) => a.id < b.id ? -1 : 1);
+// Al reactivar sigue desde hoy, sin cobrar lo que estuvo cancelado
+export function fixResume(x, now = ymd()) { const {end, ...y} = x; for (let i = 0; y.f < now && i < 3000; i++) y.f = nextDate(y.f, y.cada, y.dia); return y; }
+export const fixes = R => live(R,'fix').filter(x => !x.end);
+export const fixAmt = (R, x) => { const r = settings(R).rate; return x.two ? (r > 0 ? r2(x.a/r) : 0) : x.a; };
+export const fixMonthly = (R, x) => r2(fixAmt(R,x) * (x.cada === 'semana' ? 52/12 : x.cada === 'quincena' ? 2 : 1/(+x.cada || 1)));
+// Mismo nombre, una vez por mes, dos meses seguidos y monto parecido: probablemente es fijo
+export function fixIdeas(R, now = ymd()) {
+  const m = ym(now), by = {}, no = settings(R).noFix || [], fx = live(R,'fix');
+  for (const x of live(R,'tx')) if (x.f >= addM(m,-2)) (by[x.t + '|' + norm(x.d)] ??= []).push(x);
+  return Object.entries(by).filter(([k,l]) => {
+    if (no.includes(k) || fx.some(x => x.t === l[0].t && alike(x.n,l[0].d))) return false;
+    const n = i => l.filter(x => ym(x.f) === addM(m,-i)), pair = n(0).length ? [n(0),n(1)] : [n(1),n(2)];
+    return pair.every(p => p.length === 1) && n(2).length < 2 && Math.abs(pair[0][0].a - pair[1][0].a) <= pair[1][0].a*.1;
+  }).map(([key,l]) => ({key, x:l.sort((a,b) => a.f < b.f ? 1 : -1)[0]})).sort((a,b) => b.x.a - a.x.a).slice(0,3);
+}
+
 // ---------- categorías y texto ----------
 const word = (hay, w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '($|[^a-z0-9])').test(hay);
 export const guess = (desc, R, t) => classify(desc, R, t).c;
@@ -198,15 +246,15 @@ export function findDate(s, today = ymd()) {
 export function parseReceipt(text, R = {}, today = ymd()) {
   const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean);
   const amt = l => { const m = l.match(/-?\d[\d.,]*[.,]\d{2}(?!\d)/g); return m ? Math.abs(num(m[m.length-1])) : NaN; };
-  const two = S.cur2 === 'VES' && /\bbs\.?\b/i.test(text), f = findDate(text, today) || today;
+  const two = S.cur2 === 'VES' && /\bbs\.?\b/i.test(text), f = findDate(text, today) || today, nof = !findDate(text, today);
   const tot = lines.filter(l => /total/i.test(l) && !/sub\s*-?\s*total|items|art[ií]culos/i.test(l)).map(amt).filter(x => x > 0);
   if (tot.length) {
     const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\d{5}/i.test(l)) || 'Compra';
-    return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f}];
+    return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f, nof}];
   }
   return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
     const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) ? 'ingreso' : 'gasto';
-    return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f};
+    return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f, nof:nof && !findDate(l,today)};
   });
 }
 // Montos de una línea: con símbolo, decimales o miles; sin porcentajes, fechas ni ganancias con signo
@@ -224,7 +272,7 @@ export function parseDebt(text, R = {}) {
 // Comprobante de un pago o transferencia leído sin IA
 export function parsePay(text, R = {}, today = ymd()) {
   const S = settings(R), l = parseReceipt(text,R,today), a = Math.max(0, ...(l.length ? l.map(x => x.a) : text.split('\n').flatMap(amts)));
-  return a ? {a:r2(a), two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text,today) || today} : null;
+  return a ? {a:r2(a), n:l.length === 1 && l[0].d !== 'Compra' ? l[0].d : '', two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text,today) || today} : null;
 }
 // Foto de una cuenta de inversión leída sin IA: el monto junto a "valor total", "saldo", etc.; si no, el más grande.
 export function parseBalance(text, R = {}, today = ymd()) {
@@ -238,7 +286,44 @@ export function parseBalance(text, R = {}, today = ymd()) {
   if (!a) a = Math.max(0, ...lines.filter(l => !bad.test(norm(l))).flatMap(amts));
   return a ? {a:r2(a), two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text, today) || today, n:'', tipo:'', base:0} : null;
 }
-export const isDup = (R, x) => live(R,'tx').some(y => y.t === x.t && y.f === x.f && Math.abs(y.a - x.a) < .01 && (norm(y.d).slice(0,5) === norm(x.d).slice(0,5)));
+// ---------- repetidos ----------
+const gap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+const COMMON = new Set(['pago','pagos','compra','compras','transferencia','tarjeta','banco','cuenta','movil','debito','credito','consumo','deposito','para','desde','payment','purchase','transfer','card','bank','debit']);
+const words = t => norm(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^\d+$/.test(w) && !COMMON.has(w));
+export const similar = (a, b) => alike(a,b) || words(a).some(w => words(b).includes(w));
+const sameAmt = (R, x, y) => { const r = settings(R).rate; return !x.two ? Math.abs(y.a - x.a) < .01 : y.o ? Math.abs(y.o.a - x.a) < .01 : r > 0 && Math.abs(y.a - x.a/r) <= Math.max(.01, y.a*.01); };
+// Compara lo leído con lo ya registrado, uno a uno: si hay un café anotado y la foto trae dos, solo uno es repetido.
+// Devuelve por cada línea null o {y, sure}. sure = mismo monto, fecha y nombre; si no, conviene preguntar.
+export function findDups(R, list) {
+  const have = [...live(R,'tx').map(y => ({y, t:y.t, n:[y.d, y.s], label:y.d, a:y.a, o:y.o, f:y.f})),
+    ...live(R,'move').filter(y => !y.cargo && R[y.ref] && !R[y.ref].del).map(y => ({y, move:1, t:(y.a < 0) ? 'ingreso' : 'gasto', n:[R[y.ref].n], label:`${y.rk === 'debt' ? 'Pago de' : y.a < 0 ? 'Retiro de' : 'Aporte a'} ${R[y.ref].n}`, a:Math.abs(y.a), f:y.f}))];
+  const pairs = [];
+  list.forEach((x,i) => have.forEach((h,j) => {
+    if (h.t !== x.t || !sameAmt(R,x,h)) return;
+    const d = gap(x.f,h.f), sim = h.n.some(n => n && similar(n,x.d));
+    if (d > (sim ? (x.nof ? 10 : 3) : h.move ? 3 : x.a % 1 ? 1 : 0)) return;
+    pairs.push({i, j, h, sure: sim && !d && !h.move && !x.nof, score: d + (sim ? 0 : 20) + (h.move ? 5 : 0)});
+  }));
+  const out = list.map(() => null), used = new Set();
+  for (const p of pairs.sort((a,b) => a.score - b.score)) if (!out[p.i] && !used.has(p.j)) { used.add(p.j); out[p.i] = {id:p.h.y.id, label:p.h.label, f:p.h.f, sure:p.sure}; }
+  return out;
+}
+// Lo mismo para una sola cosa leída de una foto. Devuelve el texto de lo que ya existe, o ''.
+export function dupForm(R, kind, x, {ref, s, t} = {}) {
+  const S = settings(R), $ = n => money(n, S.cur), eq = (a,b) => Math.abs(a-b) < .01, named = k => live(R,k).find(o => x.n && similar(o.n,x.n)), day = f => dName(f);
+  if (!(x.a > 0)) return '';
+  if (kind === 'move') {
+    const mv = moves(R,ref).find(m => eq(Math.abs(m.a),x.a) && !!m.cargo === (s === 'cargo') && (m.a < 0) === (s === '-1') && gap(m.f,x.f) <= 3);
+    if (mv) return `${R[ref].n}: ${$(x.a)} el ${day(mv.f)}`;
+    const o = s === 'cargo' ? null : live(R,'tx').find(y => y.t === (s === '-1' ? 'ingreso' : 'gasto') && eq(y.a,x.a) && gap(y.f,x.f) <= 1 && (similar(y.d, R[ref].n) || x.n && similar(y.d,x.n)));
+    return o ? `${o.d}: ${$(o.a)} el ${day(o.f)}, en tus ${o.t}s` : '';
+  }
+  if (kind === 'inv') { const v = ref && live(R,'val').find(v => v.ref === ref && v.f === x.f && eq(v.a,x.a)); return v ? `${R[ref].n}: ${$(v.a)} el ${day(v.f)}` : ''; }
+  if (kind === 'debt') { const d = named('debt') || live(R,'debt').find(d => eq(debtLeft(R,d),x.a) || eq(d.total,x.a)); return d ? `${d.n}: debes ${$(Math.max(0,debtLeft(R,d)))}` : ''; }
+  if (kind === 'goal') { const g = named('goal') || live(R,'goal').find(g => eq(goalHas(R,g),x.a)); return g ? `${g.n}: tienes ${$(goalHas(R,g))}` : ''; }
+  if (kind === 'fix') { const f = live(R,'fix').find(f => f.t === (t || 'gasto') && x.n && similar(f.n,x.n)); return f ? `${f.n}: ${$(fixAmt(R,f))}` : ''; }
+  return '';
+}
 
 // ---------- plan del mes: repartir lo que entra ----------
 export function plan(R, m, now = ymd()) {
@@ -314,6 +399,8 @@ export function sample(now = ymd()) {
     for (const [d,a,day] of list) if (mm !== m || day <= D) put({k:'tx',t:'gasto',a:r2(day === 1 || d === 'Netflix' ? a : a*f),d,c:guess(d),f:at(mm,day)});
   }
   if (D >= 15) put({k:'tx',t:'ingreso',a:260,d:'Proyecto extra',c:'Trabajos extra',f:at(m,15)});
+  for (const [t,n,a,c,d] of [['ingreso','Sueldo',1450,'Sueldo',1],['gasto','Alquiler',320,'Casa',1],['gasto','Netflix',9.99,'Suscripciones',5],['gasto','iCloud',2.99,'Suscripciones',Math.max(1,D-1)],['gasto','Plan del teléfono',18,'Servicios',28]]) put({k:'fix',t,n,a,c,cada:'1',dia:d,f:at(m,d)});
+  put({k:'fix',t:'gasto',n:'Seguro del carro',a:480,c:'Servicios',cada:'12',dia:10,f:at(addM(m,2),10)});
   const s = at(addM(m,-4),1);
   const c = put({k:'debt',n:'Tarjeta Visa',total:1200,cuota:150,dia:28,tasa:24,f:s}), p = put({k:'debt',n:'Préstamo de mamá',total:600,cuota:50,dia:15,tasa:0,f:s});
   [150,150,0,200].forEach((a,i) => a && put({k:'move',rk:'debt',ref:c,a,f:at(addM(m,i-4),20)}));

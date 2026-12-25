@@ -36,7 +36,10 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 
 - **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
 - **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes, en cada aparato. Las fotos se envían a Google.
+- **Fijos:** lo que se repite se anota una vez. Cuando toca, aparece en Inicio para confirmarlo; si ya se anotó a mano o por foto cerca de esa fecha, no se propone de nuevo. Se puede pausar un mes o cancelar de un mes en adelante.
 - **En todas las secciones:** gastos, ingresos, deudas, pagos, ahorros e inversiones se pueden llenar con una foto o a mano. Siempre se revisa antes de guardar.
+- **Colores:** azul, morado, verde o amarillo, en Ajustes.
+- **Repetidos:** lo que ya está registrado no se guarda dos veces. Si coincide el monto pero cambia un poco el nombre o la fecha, la app pregunta.
 
 ## Archivos
 
