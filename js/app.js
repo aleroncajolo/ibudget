@@ -47,7 +47,7 @@ const P = {
   debt:'<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/>', goal:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>',
   inv:'<path d="M4 17 9.5 11l4 4L20 7.5M15 7h5v5"/>', plus:'<path d="M12 5v14M5 12h14"/>', gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   cam:'<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>', text:'<path d="M5 6h14M5 11h14M5 16h8"/>',
-  left:'<path d="m14 6-6 6 6 6"/>', right:'<path d="m10 6 6 6-6 6"/>', x:'<path d="m6 6 12 12M18 6 6 18"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', pause:'<path d="M9 6v12M15 6v12"/>', alert:'<path d="M12 4 2.8 19.5h18.4zM12 10v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  left:'<path d="m14 6-6 6 6 6"/>', right:'<path d="m10 6 6 6-6 6"/>', x:'<path d="m6 6 12 12M18 6 6 18"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', flag:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>', pause:'<path d="M9 6v12M15 6v12"/>', alert:'<path d="M12 4 2.8 19.5h18.4zM12 10v4M12 17h.01"/>', clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   plan:'<path d="M12 3.500v8.500l6 6A8.500 8.500 0 1 1 12 3.500z"/><path d="M15.500 4.200a8.500 8.500 0 0 1 4.800 8.800"/>', folder:'<path d="M3.500 7a1.500 1.500 0 0 1 1.500-1.500h4l2 2.500h8a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 17.500z"/>', ask:'<circle cx="12" cy="12" r="8.500"/><path d="M9.600 9.700a2.400 2.400 0 1 1 3.400 2.200c-.7.4-1 .8-1 1.600M12 16.300h.01"/>', sheet:'<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.500h16M10 9.500V20"/>',
   up:'<path d="M12 19V5M6 11l6-6 6 6"/>', repeat:'<path d="M5 9h12l-3-3M19 15H7l3 3"/>', cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.8 3.8 0 0 0 7 18.5z"/>', share:'<path d="M12 15V4M8 7.5 12 4l4 3.5M5 12v7h14v-7"/>',
   'Mercado':'<path d="M4 5h2l2 10h9l2-7H7"/><path d="M9 19h.01M16 19h.01"/>','Restaurantes':'<path d="M7 4v16M4.5 4v4a2.5 2.5 0 0 0 5 0V4M17 20V4c-2 1-3 3.500-3 7h3"/>','Transporte':'<path d="M5 16v-4l2-5h10l2 5v4zM5 12h14M7 16v2M17 16v2"/>','Casa':'<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>','Servicios':'<path d="M13 3 5 13.500h6L10 21l8-10.500h-6z"/>','Salud':'<path d="M12 20s-7.500-4.500-7.500-10A4 4 0 0 1 12 7.500 4 4 0 0 1 19.500 10c0 5.500-7.500 10-7.500 10z"/>','Compras':'<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>','Entretenimiento':'<path d="M4 7h16v3.500a1.500 1.500 0 0 0 0 3V17H4v-3.500a1.500 1.500 0 0 0 0-3zM14 7v10"/>','Suscripciones':'<rect x="3.500" y="5" width="17" height="12" rx="2"/><path d="m10.500 8.500 4 2.500-4 2.500zM8 20h8"/>','Educación':'<path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>','Otros':'<path d="M6 12h.01M12 12h.01M18 12h.01"/>'
@@ -60,7 +60,7 @@ const empty = (i, h, p, b) => `<div class="empty">${ico(i)}<h3>${h}</h3><p>${p}<
 const txRow = (x, noDate) => `<button type="button" class="row" data-a="tx" data-id="${esc(x.id)}"><span class="ic ${x.t}">${ico(x.t === 'ingreso' ? 'plus' : x.c)}</span><span class="g"><b>${esc(x.d)}</b><small>${esc(x.c)}${noDate === true ? '' : ` · ${C.dName(x.f)}`}${x.o ? ` · ${esc(C.money(x.o.a, x.o.c))}` : ''}</small></span><span class="amt ${x.t}">${x.t === 'ingreso' ? '+' : '−'}${M(x.a)}</span></button>`;
 const byDate = (a,b) => a.f === b.f ? b.u - a.u : a.f < b.f ? 1 : -1;
 const monthNav = () => `<div class="mnav"><button type="button" data-a="mes" data-n="-1" aria-label="Mes anterior">${ico('left')}</button><b>${C.mName(cur,1)}</b><button type="button" data-a="mes" data-n="1" aria-label="Mes siguiente" ${cur >= C.ym(C.ymd()) ? 'disabled' : ''}>${ico('right')}</button></div>`;
-const PAIRS = [[['plan','Plan'],['movimientos','Gastos']],[['ahorros','Ahorros'],['inversiones','Inversiones']]];
+const PAIRS = [[['plan','Plan'],['movimientos','Gastos'],['metas','Metas']],[['ahorros','Ahorros'],['inversiones','Inversiones']]];
 const pair = () => { const p = PAIRS.find(p => p.some(([v]) => v === view)); return p ? `<div class="seg pair">${p.map(([v,t]) => `<button type="button" data-a="ir" data-v="${v}" aria-pressed="${v === view}">${t}</button>`).join('')}</div>` : ''; };
 const driveCard = () => Drive.available && !Drive.enabled() && !demo ? `<section class="card half dcard"><span class="ic">${ico('folder')}</span><div><h2>Guárdalo en tu Google Drive</h2><p class="mute">Un toque y ves lo mismo en la compu y el teléfono.</p>${btn('drive','Conectar','sm dark')}</div></section>` : '';
 const head = (t, extra = '') => `<header class="top"><h1>${t}</h1>${extra}<button type="button" class="round" data-a="ajustes" aria-label="Ajustes">${ico('gear')}</button></header>${pair()}`;
@@ -108,6 +108,7 @@ const V = {
       <div class="quick">${m.inc ? btn('nuevo',ico('plus')+'Agregar','lime') : btn('nuevo',ico('plus')+'Poner mi ingreso','lime','data-t="ingreso"')}${btn('foto',ico('cam')+'Subir foto','glass')}</div></section>
     <section class="tiles">${[['deudas','debt','Debes hoy',owe],['ahorros','goal','Ahorrado',sv],['inversiones','inv','Invertido',iv]].map(([v,i,n,x]) => `<button type="button" class="card tile" data-a="ir" data-v="${v}"><span class="ic">${ico(i)}</span><small>${n}</small><b>${M(x,1)}</b></button>`).join('')}</section>
     ${fixCard(fx)}
+    ${isCur ? goalsCard() : ''}
     ${ts.length ? `<section class="card half"><h2>Para tener en cuenta</h2>${ts.map(tipRow).join('')}</section>` : ''}
     <section class="card sums"><details class="calc" ${sumOpen || innerWidth > 760 ? 'open' : ''}><summary><h2>Cómo sale este número</h2>${ico('right')}</summary>${lines.map(([s,n,v]) => `<div class="ln"><span><em>${s}</em>${n}</span><b>${M(v)}</b></div>`).join('')}<div class="ln tot"><span><em>=</em>Disponible</span><b>${M(m.free)}</b></div></details></section>
     <section class="card half"><h2>A dónde va tu dinero</h2><div id="dona">${donut(m)}</div></section>
@@ -133,6 +134,14 @@ const V = {
     <section class="card wide"><div class="filters"><input id="buscar" type="search" placeholder="Buscar" aria-label="Buscar movimientos" value="${esc(find)}"><div class="seg">${[['','Todo'],['gasto','Gastos'],['ingreso','Ingresos']].map(([k,t]) => `<button type="button" data-a="solo" data-k="${k}" aria-pressed="${only === k}">${t}</button>`).join('')}</div></div><div id="lista">${txList(m)}</div>${btn('historial',ico('clock')+'Ver historial de todos los meses','full','data-k="tx"')}</section>
     <section class="card side"><h2>Por categoría</h2><p class="mute">Toca una categoría para ver cada mes y el año.</p>${catBars(m, allCats || innerWidth > 760 ? 99 : 4)}${!allCats && innerWidth <= 760 && Object.keys(m.cats).length > 4 ? btn('todascats','Ver más categorías','link') : ''}${btn('ano',ico('plan')+'Ver el año completo','full')}</section>`;
   },
+  metas() {
+    const p = C.targetPlan(R), l = p.list, h = new Set();
+    if (!l.length) return `${head('Metas')}<section class="card full">${empty('flag','¿A dónde quieres llegar?','Elige un monto y un plazo. Lo dividimos por mes y te vamos sugiriendo qué hacer para llegar.',btn('objetivo','Crear mi primera meta','dark'))}</section>`;
+    const parts = [['goal','Ahorro'],['inv','Inversión'],['debt','Deudas']].filter(([k]) => p.T[k].need > 0);
+    return `${head('Metas')}<section class="hero slim"><p>${p.need ? 'Para tus metas, este mes' : 'Tus metas de este mes'}</p><div class="big">${p.need ? M(p.need) : p.on.length ? 'Al día' : `${l.length}`}</div><p class="sub">${p.need ? parts.map(([k,n]) => `${n} ${M(p.T[k].need)}`).join(' · ') : p.on.length ? 'Ya cumpliste lo que tocaba este mes.' : l.length === 1 ? 'Una meta guardada.' : 'Metas guardadas.'}</p><div class="quick">${btn('objetivo',ico('plus')+'Nueva meta','lime')}</div></section>
+    ${p.tips.length || p.fix ? `<section class="card full"><h2>Sugerencias para llegar</h2>${p.tips.map(t => `<div class="row tipr"><span class="ic">${ico(t.i)}</span><span class="g"><b>${esc(t.h)}</b><small>${esc(t.p)}</small></span>${t.go ? btn('ir','Ir','sm',`data-v="${t.go}"`) : `<button type="button" class="del" data-a="ocultar" data-n="${esc(t.id)}" aria-label="Ocultar por este mes">${ico('x')}</button>`}</div>`).join('')}${p.fix ? btn('metaplan',ico('plan')+'Incluir en mi plan del mes','full') : ''}</section>` : ''}
+    ${l.map(targetCard).join('')}`;
+  },
   deudas() {
     const l = C.live(R,'debt').sort((a,b) => (C.debtLeft(R,b) > 0) - (C.debtLeft(R,a) > 0)), owe = C.sum(l, d => Math.max(0,C.debtLeft(R,d))), q = C.sum(l, d => C.debtDue(R,d).need);
     return `${head('Deudas')}${l.length ? `<section class="hero slim"><p>Debes en total</p><div class="big">${M(owe)}</div><p class="sub">${q ? `Faltan ${M(q)} en cuotas de este mes.` : 'Estás al día con las cuotas de este mes.'}</p><div class="quick">${btn('deuda',ico('plus')+'Nueva deuda','lime')}${btn('historial',ico('clock')+'Historial','glass','data-k="debt"')}</div></section>` : ''}
@@ -140,8 +149,8 @@ const V = {
   },
   ahorros() {
     const l = C.live(R,'goal'), t = C.sum(l, g => C.goalHas(R,g)), m = C.month(R,C.ym(C.ymd()));
-    return `${head('Ahorros')}${l.length ? `<section class="hero slim"><p>Tienes ahorrado</p><div class="big">${M(t)}</div><p class="sub">${m.goal > 0 ? `${M(m.goal)} apartados este mes.` : 'Este mes todavía no has apartado nada.'}</p><div class="quick">${btn('meta',ico('plus')+'Nueva meta','lime')}${btn('historial',ico('clock')+'Historial','glass','data-k="goal"')}</div></section>` : ''}
-    ${l.map(g => { const h = C.goalHas(R,g), pc = g.meta ? Math.round(h/g.meta*100) : 0; return `<section class="card half"><div class="hd"><h2>${esc(g.n)}</h2>${btn('meta','Editar','link',`data-id="${esc(g.id)}"`)}</div><div class="num">${M(h)}</div>${g.meta ? `${bar(h,g.meta)}<p class="mute">${h >= g.meta ? 'Meta cumplida' : `${pc}% de ${M(g.meta)}`}${g.fin ? ` · para ${C.mName(g.fin,1)}` : ''}</p>` : '<p class="mute">Sin monto objetivo</p>'}<div class="acts">${btn('mover','Apartar','dark',`data-id="${esc(g.id)}" data-s="1"`)}${btn('mover','Sacar','',`data-id="${esc(g.id)}" data-s="-1"`)}</div>${hist(g)}</section>`; }).join('') || `<section class="card full">${empty('goal','Ponle nombre a tu ahorro','Un viaje, un fondo de emergencia, lo que quieras. Te decimos cuánto apartar al mes para llegar.',btn('meta','Crear una meta','dark'))}</section>`}`;
+    return `${head('Ahorros')}${l.length ? `<section class="hero slim"><p>Tienes ahorrado</p><div class="big">${M(t)}</div><p class="sub">${m.goal > 0 ? `${M(m.goal)} apartados este mes.` : 'Este mes todavía no has apartado nada.'}</p><div class="quick">${btn('meta',ico('plus')+'Nuevo ahorro','lime')}${btn('historial',ico('clock')+'Historial','glass','data-k="goal"')}</div></section>` : ''}
+    ${l.map(g => { const h = C.goalHas(R,g), pc = g.meta ? Math.round(h/g.meta*100) : 0; return `<section class="card half"><div class="hd"><h2>${esc(g.n)}</h2>${btn('meta','Editar','link',`data-id="${esc(g.id)}"`)}</div><div class="num">${M(h)}</div>${g.meta ? `${bar(h,g.meta)}<p class="mute">${h >= g.meta ? 'Completo' : `${pc}% de ${M(g.meta)}`}${g.fin ? ` · para ${C.mName(g.fin,1)}` : ''}</p>` : '<p class="mute">Sin monto objetivo</p>'}<div class="acts">${btn('mover','Apartar','dark',`data-id="${esc(g.id)}" data-s="1"`)}${btn('mover','Sacar','',`data-id="${esc(g.id)}" data-s="-1"`)}</div>${hist(g)}</section>`; }).join('') || `<section class="card full">${empty('goal','Ponle nombre a tu ahorro','Un viaje, un fondo de emergencia, lo que quieras. Te decimos cuánto apartar al mes para llegar.',btn('meta','Crear un ahorro','dark'))}</section>`}`;
   },
   inversiones() {
     const l = C.live(R,'inv'), v = C.sum(l, i => C.invVal(R,i)), inn = C.sum(l, i => C.invIn(R,i)), g = C.r2(v-inn);
@@ -149,6 +158,23 @@ const V = {
     ${l.map(i => { const x = C.invVal(R,i), p = C.invIn(R,i), d = C.r2(x-p), at = C.invLast(R,i); return `<section class="card half"><div class="hd"><div><h2>${esc(i.n)}</h2><small class="mute">${esc(i.tipo)}${at ? ` · actualizado el ${C.dName(at.f)}` : ''}</small></div>${btn('inv','Editar','link',`data-id="${esc(i.id)}"`)}</div><div class="num">${M(x)}</div><p class="mute"><b class="${d < 0 ? 'bad' : 'good'}">${d < 0 ? '−' : '+'}${M(Math.abs(d))}${p > 0 ? ` (${(d/p*100).toFixed(1)}%)` : ''}</b> sobre ${M(p)} que pusiste</p>${invLine(i)}<div class="acts inv">${btn('valor','Actualizar valor','dark',`data-id="${esc(i.id)}"`)}${btn('mover','Aportar','',`data-id="${esc(i.id)}" data-s="1"`)}${btn('mover','Retirar','',`data-id="${esc(i.id)}" data-s="-1"`)}</div>${hist(i)}</section>`; }).join('') || `<section class="card full">${empty('inv','Sigue tus inversiones','Sube una foto de tu cuenta o anótala a mano. Cada vez que la actualices, guardamos el valor y calculamos la ganancia.',btn('inv','Agregar una inversión','dark'))}</section>`}`;
   }
 };
+// Metas por periodo
+const TS = {proxima:['','Por empezar'],lograda:['ok','¡Cumplida!'],terminada:['','Terminó'],cierre:['','Últimos días'],atras:['','Un poco por debajo'],adelante:['ok','Vas adelante'],bien:['ok','Vas bien']};
+const VERB = {goal:'Apartar',inv:'Aportar',debt:'Pagar'}, span = (a, b) => a === b ? C.mName(a,1) : a.slice(0,4) === b.slice(0,4) ? `${C.mName(a)} a ${C.mName(b,1)}` : `${C.mName(a,1)} a ${C.mName(b,1)}`;
+const tIco = t => t === 'debt' ? 'debt' : t;
+function targetCard(t) {
+  const x = t.x, [k,l] = TS[t.s], now = C.ym(C.ymd()), live = t.quota > 0, k0 = `data-id="${esc(x.id)}"`;
+  const line = t.s === 'proxima' ? `Empieza en ${C.mName(t.from)}, con ${M(t.next)} al mes.` : t.s === 'lograda' ? 'Llegaste. Buen trabajo.' : t.s === 'terminada' ? 'El plazo terminó. Puedes empezar otra vez cuando quieras.' : t.need ? `<b>Este mes: ${M(t.need)}</b>${t.mine > 0 ? `, y ya llevas ${M(t.mine)}` : ''}.` : `<b>Este mes ya cumpliste.</b>${t.next ? ` El próximo tocan ${M(t.next)}.` : ''}`;
+  const rows = t.rows.map(r => `<tr class="${r.m === now ? 'now' : ''}"><td>${C.mName(r.m).slice(0,3)} ${r.m.slice(2,4)}</td><td>${r.m > now ? '<span class="mute">Por venir</span>' : M(r.a)}</td><td>${r.m > now ? `<b>${M(t.next)}</b>` : r.m === now && t.need ? `<b>${M(t.need)}</b>` : r.a > 0 && r.a >= t.base ? ico('check') : ''}</td></tr>`).join('');
+  return `<section class="card half"><div class="hd"><div><h2>${esc(C.targetName(R,x))}</h2><small class="mute">De ${span(t.from,t.to)}</small></div>${btn('objetivo','Editar','link',k0)}</div>
+  <div class="num">${M(t.done)} <small>de ${M(x.a,1)}</small></div>${bar(t.done,x.a)}<p class="tline"><small class="tag ${k}">${l}</small></p><p class="mute">${line}</p>
+  ${live && t.need ? `<div class="acts">${btn('avanzar',VERB[x.tipo],'dark',k0)}</div>` : t.s === 'terminada' ? `<div class="acts">${btn('otravez','Empezar otra vez','dark',k0)}</div>` : ''}
+  ${t.s === 'proxima' ? '' : `<details><summary>Ver mes a mes</summary><table><thead><tr><th>Mes</th><th>Llevas</th><th>${live ? 'Sugerido' : ''}</th></tr></thead><tbody>${live ? rows : rows.replace(/<svg.*?<\/svg>/g,'')}</tbody></table>${t.past.length ? `<h3 class="day">Antes</h3>${t.past.map(p => `<div class="ln"><span>${span(p.from,p.to)}</span><b>${M(p.a)}${p.ok ? ' ✓' : ''}</b></div>`).join('')}` : ''}</details>`}</section>`;
+}
+function goalsCard() {
+  const l = C.targets(R).filter(t => t.s !== 'terminada').slice(0,3); if (!l.length) return '';
+  return `<section class="card half"><div class="hd"><h2>Tus metas</h2>${btn('ir','Ver todas','link','data-v="metas"')}</div>${l.map(t => `<button type="button" class="cat" data-a="ir" data-v="metas"><span class="ic">${ico(tIco(t.x.tipo))}</span><span class="g"><span class="ln"><b>${esc(C.targetName(R,t.x))}</b><span>${Math.min(100,Math.max(0,Math.floor(t.done/t.x.a*100)))}%</span></span>${bar(t.done,t.x.a)}</span></button>`).join('')}</section>`;
+}
 // Fijos: lo que toca confirmar y lo que viene este mes
 const fixMoney = x => `${x.t === 'ingreso' ? '+' : '−'}${esc(C.money(x.a, x.two ? S().cur2 : S().cur))}`;
 const fixIco = x => ico(x.t === 'ingreso' ? 'plus' : x.c), cadaT = c => (C.CADA.find(k => k[0] === String(c)) || C.CADA[0])[1];
@@ -250,11 +276,11 @@ function debtCard(d) {
   ${rows.length ? btn('meses', all ? 'Ocultar historial' : 'Ver historial','link',`data-id="${esc(d.id)}" aria-expanded="${all}"`) : ''}${all ? `<table><thead><tr><th>Mes</th><th>Debías</th><th>Pagaste</th><th>Quedó</th></tr></thead><tbody>${[...rows].reverse().map(x => `<tr><td>${C.mName(x.m).slice(0,3)} ${x.m.slice(2,4)}</td><td>${M(x.start)}${x.added ? `<small>+${M(x.added)} nuevo</small>` : ''}</td><td>${x.paid ? M(x.paid) : '<span class="mute">Sin pago</span>'}</td><td><b>${M(Math.max(0,x.left))}</b></td></tr>`).join('')}</tbody></table>` : ''}${all || !rows.length ? hist(d) : ''}</section>`;
 }
 
-const NAV = [['inicio','home','Inicio'],['plan','plan','Plan','Mi mes'],['movimientos','list','Gastos'],['deudas','debt','Deudas'],['ahorros','goal','Ahorros'],['inversiones','inv','Inversiones']];
+const NAV = [['inicio','home','Inicio'],['plan','plan','Plan','Mi mes'],['movimientos','list','Gastos'],['metas','flag','Metas'],['deudas','debt','Deudas'],['ahorros','goal','Ahorros'],['inversiones','inv','Inversiones']];
 function render(top) {
   document.documentElement.dataset.look = look(); document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--h1').trim();
-  const mate = PAIRS.find(p => p[1][0] === view)?.[0][0], n = ([v,i,t,ph]) => `<button type="button" data-a="ir" data-v="${v}" class="${v === 'movimientos' || v === 'inversiones' ? 'wide-only' : ''} ${mate === v ? 'mate' : ''}" ${view === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${ph ? `<i class="ph">${ph}</i><i class="pc">${t}</i>` : t}</span></button>`;
-  app.innerHTML = `<nav aria-label="Secciones"><strong class="logo">ibudget</strong>${NAV.slice(0,3).map(n).join('')}<button type="button" class="fab" data-a="nuevo" aria-label="Agregar">${ico('plus')}<span>Agregar</span></button>${NAV.slice(3).map(n).join('')}<button type="button" class="sync" data-a="sync">${ico('cloud')}<span></span></button></nav>
+  const mate = PAIRS.find(p => p.slice(1).some(([v]) => v === view))?.[0][0], n = ([v,i,t,ph]) => `<button type="button" data-a="ir" data-v="${v}" class="${['movimientos','inversiones','metas'].includes(v) ? 'wide-only' : ''} ${mate === v ? 'mate' : ''}" ${view === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${ph ? `<i class="ph">${ph}</i><i class="pc">${t}</i>` : t}</span></button>`;
+  app.innerHTML = `<nav aria-label="Secciones"><strong class="logo">ibudget</strong>${NAV.slice(0,4).map(n).join('')}<button type="button" class="fab" data-a="nuevo" aria-label="Agregar">${ico('plus')}<span>Agregar</span></button>${NAV.slice(4).map(n).join('')}<button type="button" class="sync" data-a="sync">${ico('cloud')}<span></span></button></nav>
   <main>${demo ? `<div class="banner"><span><b>Datos de ejemplo</b></span>${btn('empezar','Empezar con los míos','sm dark')}</div>` : Drive.enabled() && !Drive.ready() ? `<div class="banner"><span>Conecta con Drive para traer los últimos cambios.</span>${btn('sync','Sincronizar','sm dark')}</div>` : ''}<div class="grid ${top ? 'enter' : ''}" data-view="${view}">${V[view]()}</div></main>`;
   paintSync(); if (top) scrollTo(0,0);
 }
@@ -419,24 +445,56 @@ function debtSheet(d, p) {
     save({id:C.uid(), k:'debt', f:C.ymd(), ...d, n:val('d-n'), total:C.r2(total), cuota, dia, tasa}); done('Guardado');
   });
 }
-function moveSheet(ref, kind, p) {
+function moveSheet(ref, kind, p, amt) {
   const o = R[ref]; if (!o) return; const rk = o.k, s = rk === 'debt' ? C.debtDue(R,o) : null;
   const max = kind === 'pago' ? s.left : kind === '-1' ? (rk === 'goal' ? C.goalHas(R,o) : C.invVal(R,o)) : Infinity;
   const T = {pago:'Registrar pago',cargo:'Sumar a la deuda','1':rk === 'goal' ? 'Apartar dinero' : 'Aportar','-1':rk === 'goal' ? 'Sacar dinero' : 'Retirar'}[kind];
   const h = {pago:`Debes ${M(max)}. Lo que pagues se resta del mes que viene.`,cargo:'Una compra nueva u otro cargo que aumenta lo que debes.','1':'Se resta de lo que tienes disponible este mes.','-1':`Tienes ${M(max)}. Vuelve a tu disponible del mes.`}[kind];
-  open(T, `<p class="mute"><b>${esc(o.n)}</b><br>${h}</p>${p ? p.note : way('move',kind === 'cargo' ? 'Subir foto de la compra' : 'Subir foto del comprobante','Lee el monto y la fecha',ref,kind)}<div class="money">${N('m-a', p ? p.a : kind === 'pago' && s.need ? s.need : '', 'aria-label="Monto"')}<span>${esc(S().cur)}</span></div>${F('m-f','Fecha',I('m-f',p?.f || C.ymd(),`type="date" max="${C.ymd()}"`))}${foot('Guardar')}`, () => {
+  open(T, `<p class="mute"><b>${esc(o.n)}</b><br>${h}</p>${p ? p.note : way('move',kind === 'cargo' ? 'Subir foto de la compra' : 'Subir foto del comprobante','Lee el monto y la fecha',ref,kind)}<div class="money">${N('m-a', p ? p.a : amt ? Math.min(amt,max) : kind === 'pago' && s.need ? s.need : '', 'aria-label="Monto"')}<span>${esc(S().cur)}</span></div>${F('m-f','Fecha',I('m-f',p?.f || C.ymd(),`type="date" max="${C.ymd()}"`))}${foot('Guardar')}`, () => {
     const a = amount('m-a'); if (!a) return fail('Escribe un monto mayor que cero.'); if (a > max + .001) return fail(`El máximo es ${C.money(max,S().cur)}.`); if (!val('m-f')) return fail('Elige una fecha.');
     const it = {id:C.uid(), k:'move', rk, ref, a:C.r2(kind === '-1' ? -a : a), f:val('m-f'), t:Date.now()}; if (kind === 'cargo') it.cargo = 1;
     save(it); const left = rk === 'debt' ? C.debtLeft(R,o) : 0; done(kind === 'pago' ? (left <= 0 ? `Terminaste de pagar ${o.n}` : `Pago guardado. Quedan ${C.money(left,S().cur)}`) : 'Guardado');
   });
 }
 function goalSheet(g, p) {
-  open(g ? 'Editar meta' : 'Nueva meta', `${p ? p.note : g ? '' : way('goal','Subir foto de mi cuenta','Lee cuánto tienes ahorrado')}${F('g-n','¿Para qué ahorras?',I('g-n',g?.n || p?.n,'maxlength="40" placeholder="Viaje, emergencias, laptop"'))}<div class="two">${F('g-b','Ya tengo',N('g-b',g?.base || p?.a || ''))}${F('g-m','Quiero llegar a',N('g-m',g?.meta || ''),'Opcional')}</div>${F('g-f','¿Para cuándo?',I('g-f',g?.fin,'type="date"'),'Opcional. Con esto calculamos cuánto apartar al mes.')}${foot('Guardar',g?.id)}`, () => {
+  open(g ? 'Editar ahorro' : 'Nuevo ahorro', `${p ? p.note : g ? '' : way('goal','Subir foto de mi cuenta','Lee cuánto tienes ahorrado')}${F('g-n','¿Para qué ahorras?',I('g-n',g?.n || p?.n,'maxlength="40" placeholder="Viaje, emergencias, laptop"'))}<div class="two">${F('g-b','Ya tengo',N('g-b',g?.base || p?.a || ''))}${F('g-m','Quiero llegar a',N('g-m',g?.meta || ''),'Opcional')}</div>${F('g-f','¿Para cuándo?',I('g-f',g?.fin,'type="date"'),'Opcional. Con esto calculamos cuánto apartar al mes.')}${foot('Guardar',g?.id)}`, () => {
     const base = amount('g-b',1), meta = amount('g-m',1); if (!val('g-n')) return fail('Ponle un nombre.'); if (isNaN(base) || isNaN(meta)) return fail('Revisa los montos.');
     save({id:C.uid(), k:'goal', f:C.ymd(), ...g, n:val('g-n'), base, meta, fin:val('g-f')}); done('Guardado');
   });
 }
 const TYPES = ['Fondo','Acciones','Cripto','Plazo fijo','Bonos','Inmueble','Negocio','Otra'];
+// Meta por periodo: mientras se escribe, muestra cuánto sería al mes y si suele alcanzar
+const refOpts = (t, sel) => { const l = C.live(R,t).filter(o => t !== 'debt' || C.debtLeft(R,o) > 0 || o.id === sel); return `<option value="">${{goal:'Todos mis ahorros',inv:'Todas mis inversiones',debt:'Todas mis deudas'}[t]}</option>${l.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}`; };
+function targetSheet(x) {
+  const m = C.ym(C.ymd()), jan = m.slice(0,4) + '-01', starts = [...new Set([m, C.addM(m,1), jan, ...(x ? [x.m0] : [])])].sort(); draft = {tipo:x?.tipo || 'goal', meses:x?.meses || 12};
+  open(x ? 'Editar meta' : 'Nueva meta', `<div class="f"><span class="lb">Quiero</span><div class="seg full">${[['goal','Ahorrar'],['inv','Invertir'],['debt','Pagar deuda']].map(([k,t]) => `<button type="button" data-a="otipo" data-k="${k}" aria-pressed="${draft.tipo === k}">${t}</button>`).join('')}</div></div>
+  <div class="money">${N('o-a',x?.a,'aria-label="Monto total de la meta"')}<span>${esc(S().cur)}</span></div>
+  <div class="f"><span class="lb">En cuánto tiempo</span><div class="chips dur">${[[1,'1 mes'],[3,'3 meses'],[6,'6 meses'],[12,'1 año']].map(([n,t]) => `<button type="button" class="chip" data-a="oplazo" data-n="${n}" aria-pressed="${draft.meses === n}">${t}</button>`).join('')}</div></div>
+  <div class="prev" id="o-prev" aria-live="polite"></div>
+  ${F('o-m','Empieza en',`<select id="o-m">${starts.map(s => `<option value="${s}" ${s === (x?.m0 || m) ? 'selected' : ''}>${C.mName(s,1)}</option>`).join('')}</select>`)}${F('o-r','Cuenta lo de',`<select id="o-r">${refOpts(draft.tipo,x?.ref)}</select>`)}
+  <label class="ck"><input type="checkbox" id="o-p" ${!x || x.rep ? 'checked' : ''}><span>Empezar de nuevo al terminar</span></label>${foot('Guardar',x?.id)}`, () => {
+    const it = targetDraft(x); if (!it) return fail('Escribe un monto mayor que cero.');
+    if (!it.rep && C.addM(it.m0,it.meses-1) < m) return fail('Ese plazo ya terminó. Elige un inicio más reciente.');
+    save(it); done(); if (view !== 'metas') go('metas'); toast('Meta guardada');
+  });
+  targetPrev(x);
+}
+function targetDraft(x) {
+  const a = amount('o-a'); if (!a) return null; const it = {id:x?.id || C.uid(), k:'target', ...x, tipo:draft.tipo, meses:draft.meses, a:C.r2(a), m0:val('o-m'), ref:val('o-r')};
+  if (sheet.querySelector('#o-p').checked) it.rep = 1; else delete it.rep; if (!it.ref) delete it.ref; return it;
+}
+function targetPrev() {
+  const el = $('#o-prev'); if (!el) return; const it = targetDraft({id:'~'}); if (!it) { el.innerHTML = '<small>Escribe un monto y te digo cuánto sería al mes.</small>'; return; }
+  const t = C.targetState(R,it), per = t.quota || t.next || t.base, room = C.usualRoom(R,undefined,it.tipo === 'debt');
+  el.innerHTML = `<b>${t.s === 'lograda' ? 'Ya la tienes cumplida' : `${M(per)} al mes`}</b><small>${t.s === 'lograda' ? 'Puedes subir el monto si quieres un reto nuevo.' : `${t.done > 0 ? `Ya llevas ${M(t.done)} en este plazo. ` : ''}${room === null ? 'Cuando tengas un mes completo anotado, te diré si te alcanza.' : per <= room ? `Suele alcanzarte: te quedan unos ${M(room)} libres al mes.` : room > 0 ? `Suelen quedarte ${M(room)} libres al mes. Quizá te convenga más tiempo o un monto menor.` : 'En los últimos meses no te ha sobrado. Puedes empezar con algo pequeño.'}`}</small>`;
+}
+// Avanzar en una meta: directo si hay una sola cuenta; si no, se elige
+function targetPut(x) {
+  const t = C.targetState(R,x), kind = x.tipo === 'debt' ? 'pago' : '1', l = C.live(R,x.tipo).filter(o => (!x.ref || o.id === x.ref) && (x.tipo !== 'debt' || C.debtLeft(R,o) > 0));
+  if (l.length === 1) return moveSheet(l[0].id, kind, null, t.need);
+  if (!l.length) return x.tipo === 'inv' ? invSheet() : x.tipo === 'debt' ? debtSheet() : goalSheet();
+  open({goal:'¿A cuál ahorro?',inv:'¿A cuál inversión?',debt:'¿Cuál deuda?'}[x.tipo], `<div>${l.map(o => `<button type="button" class="row" data-a="ponen" data-id="${esc(o.id)}" data-s="${kind}" data-n="${t.need}"><span class="ic">${ico(tIco(x.tipo))}</span><span class="g"><b>${esc(o.n)}</b><small>${x.tipo === 'debt' ? 'Debes ' + M(C.debtLeft(R,o)) : x.tipo === 'inv' ? 'Vale ' + M(C.invVal(R,o)) : 'Tienes ' + M(C.goalHas(R,o))}</small></span>${ico('right')}</button>`).join('')}</div>`);
+}
 function invSheet(i, p) {
   open(i ? 'Editar inversión' : 'Nueva inversión', `${p?.note || ''}${i || p ? '' : way('inv','Subir foto de mi cuenta','Lee cuánto tienes ahora')}${F('i-n','Nombre',I('i-n',i?.n || p?.n,'maxlength="40" placeholder="Fondo, broker, cripto"'))}${F('i-t','Tipo',`<select id="i-t">${TYPES.map(t => `<option ${t === (i?.tipo || p?.tipo) ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}${i ? '' : F('i-v','Cuánto vale hoy',N('i-v',p?.a))}${F('i-b',i ? 'Cuánto habías puesto al empezar' : 'Cuánto has puesto',N('i-b',i?.base || p?.base || ''),i ? '' : 'Si no lo sabes, déjalo vacío: contamos la ganancia desde hoy.')}${foot('Guardar',i?.id)}`, () => {
     const b0 = amount('i-b',1), v = i || !val('i-v') ? NaN : amount('i-v',1); if (!val('i-n')) return fail('Ponle un nombre.'); if (isNaN(b0) || !i && val('i-v') && isNaN(v)) return fail('Revisa los montos.');
@@ -534,6 +592,12 @@ const A = {
   parte: d => { part = part === d.n ? '' : d.n; $('#dona').innerHTML = donut(C.month(R,cur)); }, dia: d => { daySel = +d.n; $('#dias').innerHTML = daily(C.month(R,cur)); }, ajustes: settingsSheet,
   resp: d => answer(d.c),
   dupsi: () => { qs.dups.shift(); dupAsk(); }, dupno: () => { qs.dups.shift().dup = null; dupAsk(); }, dupver: () => list(qs.l, qs.note, true), dupotro: () => again?.(),
+  objetivo: d => targetSheet(R[d.id]), avanzar: d => targetPut(R[d.id]), ponen: d => moveSheet(d.id, d.s, null, +d.n),
+  otipo: d => { draft.tipo = d.k; for (const b of sheet.querySelectorAll('[data-a=otipo]')) b.setAttribute('aria-pressed', b.dataset.k === d.k); $('#o-r').innerHTML = refOpts(d.k); targetPrev(); },
+  oplazo: d => { draft.meses = +d.n; for (const b of sheet.querySelectorAll('[data-a=oplazo]')) b.setAttribute('aria-pressed', b.dataset.n === d.n); targetPrev(); },
+  otravez: d => { const {u, ...x} = R[d.id]; save({...x, id:C.uid(), m0:C.ym(C.ymd())}); render(); toast('Meta empezada otra vez'); },
+  ocultar: d => { const old = S(), m = C.ym(C.ymd()); save({...old, hush:[...(old.hush || []).filter(h => h.startsWith(m)), `${m}:${d.n}`]}); render(); toast('Oculta por este mes', () => { save({...S(), hush:old.hush || []}); render(); }); },
+  metaplan: () => { const old = S(), f = C.targetPlan(R).fix; if (!f) return; save({...old, plan:{...old.plan, ...f}}); render(); toast('Tu plan del mes ya incluye tus metas', () => { save({...S(), plan:old.plan}); render(); }); },
   fijos: fixesSheet, fijo: d => fixSheet(R[d.id]), fijover: d => fixAsk(R[d.id], d.f), fijook: d => fixOk([{x:R[d.id], f:d.f}]), fijotodos: () => fixOk(C.fixDue(R).filter(e => e.due)),
   fijono: d => { const x = R[d.id], it = {...fixTx(x, d.f) || {id:`${x.id}:${d.f}`, k:'tx', t:x.t, d:x.n, c:x.c, f:d.f, a:0}, del:1}; save(it); done(); toast('Listo, esta vez no cuenta', reopen([it])); },
   fijopausa: d => {
@@ -572,7 +636,7 @@ for (const n of ['pointerup','pointercancel']) sheet.addEventListener(n, () => {
 sheet.addEventListener('submit', e => { e.preventDefault(); onSubmit?.(); });
 document.addEventListener('submit', e => { if (e.target.id === 'hola') { e.preventDefault(); start($('#h-n').value.trim(), $('#h-c').value, C.num($('#h-i').value)); } });
 document.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('calc') && d.isConnected && innerWidth <= 760) sumOpen = d.open; if (d.classList?.contains('hist') && d.isConnected) openHist[d.open ? 'add' : 'delete'](d.dataset.id); }, true);
-document.addEventListener('input', e => { if (e.target.id === 'buscar') { find = e.target.value; $('#lista').innerHTML = txList(C.month(R,cur)); } else if (e.target.id === 't-d') autoCat(); else if (/^p-/.test(e.target.id)) planLeft(); });
+document.addEventListener('input', e => { if (e.target.id === 'buscar') { find = e.target.value; $('#lista').innerHTML = txList(C.month(R,cur)); } else if (e.target.id === 't-d') autoCat(); else if (/^p-/.test(e.target.id)) planLeft(); else if (/^o-[amr]$/.test(e.target.id)) targetPrev(); });
 $('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) pick && pick.kind !== 'tx' ? formPhoto(f, pick) : photos(f, pick?.t); });
 $('#restore').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;

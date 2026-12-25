@@ -11,6 +11,8 @@
 //   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda}
 //            al confirmarlo nace un 'tx' con id `${fix.id}:${fecha}`; borrado = ese mes no (skip:1 = pausado, open:1 = volver a proponer)
 //            end:'AAAA-MM-01' = cancelado desde ese mes
+//   k:'target' meta por periodo  {tipo:'goal'|'inv'|'debt', a, meses:1|3|6|12, m0:'AAAA-MM', ref?:una sola cuenta, rep?:1 = empieza de nuevo al terminar}
+//            el avance no se guarda: sale de los 'move' del periodo
 //   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
 export const CATS = {
@@ -98,7 +100,7 @@ export function events(R, only = '') {
   const out = [], add = (s, x, h, p, a, o) => out.push({s, id:x.id, f:x.f, t:x.t > 0 ? x.t : x.u || 0, h, p, a, ...o});
   if (!only || only === 'tx') for (const x of live(R,'tx')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:x.t === 'ingreso' ? x.a : -x.a, c:x.t === 'ingreso' ? 'plus' : x.c});
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
-    add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Meta creada' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
+    add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Ahorro creado' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
     if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? 'Valor con foto' : 'Valor a mano' : x.a < 0 ? 'Retiro' : 'Aporte', x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
     for (const x of moves(R,o.id)) add(s, x, o.n, s === 'debt' ? (x.cargo ? 'Compra nueva' : 'Pago') : x.a < 0 ? 'Dinero sacado' : 'Dinero apartado', s === 'debt' && !x.cargo ? -x.a : x.a);
   }
@@ -195,6 +197,77 @@ export function fixIdeas(R, now = ymd()) {
     const n = i => l.filter(x => ym(x.f) === addM(m,-i)), pair = n(0).length ? [n(0),n(1)] : [n(1),n(2)];
     return pair.every(p => p.length === 1) && n(2).length < 2 && Math.abs(pair[0][0].a - pair[1][0].a) <= pair[1][0].a*.1;
   }).map(([key,l]) => ({key, x:l.sort((a,b) => a.f < b.f ? 1 : -1)[0]})).sort((a,b) => b.x.a - a.x.a).slice(0,3);
+}
+
+// ---------- metas por periodo ----------
+export const PERIODOS = [[1,'Mensual'],[3,'Trimestral'],[6,'6 meses'],[12,'Anual']];
+const TIPO = {goal:['Ahorro','Aparta'], inv:['Inversión','Invierte'], debt:['Pago de deudas','Paga']};
+const mDiff = (a, b) => (+b.slice(0,4) - +a.slice(0,4))*12 + +b.slice(5,7) - +a.slice(5,7);
+const cents = v => r2(Math.ceil(Math.max(0,v)*100 - 1e-6)/100);
+export const targetName = (R, x) => `${x.ref && R[x.ref] ? R[x.ref].n : TIPO[x.tipo][0]} · ${(PERIODOS.find(p => p[0] === x.meses) || PERIODOS[3])[1].toLowerCase()}`;
+// Lo que se apartó, invirtió o pagó en un mes para esa meta
+const putIn = (R, x, m) => sum(live(R,'move').filter(v => v.rk === x.tipo && !v.cargo && ym(v.f) === m && (!x.ref || v.ref === x.ref) && R[v.ref] && !R[v.ref].del), v => v.a);
+export function targetState(R, x, now = ymd()) {
+  const m = ym(now), n = x.meses, gone = mDiff(x.m0,m), k = x.rep && gone > 0 ? Math.floor(gone/n) : 0, from = addM(x.m0,k*n), to = addM(from,n-1), i = mDiff(from,m);
+  const all = Array.from({length:n}, (_,j) => ({m:addM(from,j), a:addM(from,j) <= m ? putIn(R,x,addM(from,j)) : 0})), done = sum(all, r => r.a);
+  const past = Array.from({length:Math.min(k,6)}, (_,j) => { const f = addM(from,-(j+1)*n), a = sum(Array.from({length:n}, (_,h) => putIn(R,x,addM(f,h))), v => v); return {from:f, to:addM(f,n-1), a, ok:a >= x.a}; });
+  const o = {x, from, to, n, done, rows:all, past, base:cents(x.a/n), quota:0, need:0, next:0, gap:0, mine:0};
+  // Una meta de deudas nunca pide más de lo que se debe
+  const owe = x.tipo === 'debt' ? sum(live(R,'debt').filter(d => !x.ref || d.id === x.ref), d => Math.max(0,debtLeft(R,d))) : Infinity;
+  o.left = r2(Math.max(0, Math.min(x.a - done, owe)));
+  if (i < 0) return {...o, s:'proxima', next:o.base};
+  if (i >= n) return {...o, s:done >= x.a ? 'lograda' : 'terminada'};
+  if (!o.left) return {...o, s:'lograda'};
+  const rest = n - i, before = r2(done - all[i].a); o.mine = all[i].a;
+  o.quota = cents(Math.min(x.a - before, o.left + o.mine)/rest); o.need = r2(Math.max(0, Math.min(o.left, o.quota - o.mine)));
+  o.next = rest > 1 ? cents((o.left - o.need)/(rest-1)) : 0;
+  o.gap = r2(done - x.a*i/n); // atraso (−) o adelanto (+) frente a los meses ya cerrados
+  const days = daysIn(m) - +now.slice(8,10);
+  o.days = days; o.s = rest === 1 && days <= 7 && o.need > 0 ? 'cierre' : o.gap < -x.a*.01 ? 'atras' : i && done > x.a*(i+1)/n ? 'adelante' : 'bien';
+  if (i) o.proj = r2(before + before/i*rest); // si sigue igual que hasta ahora
+  return o;
+}
+export const targets = (R, now) => live(R,'target').map(x => targetState(R,x,now)).sort((a,b) => { const w = {cierre:0,atras:1,bien:2,adelante:3,proxima:4,lograda:5,terminada:6}; return w[a.s] - w[b.s] || a.n - b.n; });
+// Dos metas del mismo tipo se llenan con el mismo dinero: manda la que más pide. Las de cuentas distintas se suman.
+function askOf(l, k) { const by = {}; let all = 0; for (const t of l) if (t.x.ref) by[t.x.ref] = Math.max(by[t.x.ref]||0, t[k]); else all = Math.max(all, t[k]); return r2(Math.max(all, sum(Object.values(by), v => v))); }
+// Lo que suele sobrar al mes antes de ahorrar e invertir (meses completos con ingreso)
+export function usualRoom(R, now = ymd(), withDebt) {
+  const l = [1,2,3].map(i => month(R,addM(ym(now),-i))).filter(x => x.inc > 0 && x.exp > 0); return l.length ? r2(sum(l, x => x.inc - x.exp - (withDebt ? 0 : x.debt))/l.length) : null;
+}
+export function cutIdeas(R, now = ymd()) {
+  let l = [1,2,3].map(i => month(R,addM(ym(now),-i))).filter(x => x.exp > 0); if (!l.length) l = [month(R,ym(now))];
+  const by = {}; for (const x of l) for (const [c,v] of Object.entries(x.cats)) if (!NEED.includes(c)) by[c] = (by[c]||0) + v/l.length;
+  return Object.entries(by).map(([c,v]) => ({c, avg:r2(v), save:Math.round(v*.2)})).filter(x => x.save >= 1).sort((a,b) => b.save - a.save).slice(0,3);
+}
+// Todo junto: cuánto toca este mes, si alcanza y qué hacer
+export function targetPlan(R, now = ymd()) {
+  const S = settings(R), $ = n => money(n,S.cur), l = targets(R,now), on = l.filter(t => t.quota > 0), cur = month(R,ym(now)), out = [];
+  const T = Object.fromEntries(['goal','inv','debt'].map(k => { const w = on.filter(t => t.x.tipo === k); return [k,{quota:askOf(w,'quota'), need:askOf(w,'need'), n:w.length}]; }));
+  const need = r2(T.goal.need + T.inv.need + T.debt.need), quota = r2(T.goal.quota + T.inv.quota + T.debt.quota);
+  const cuotas = sum(live(R,'debt'), d => debtDue(R,d,now).need), fijos = sum(fixDue(R,now).filter(e => e.x.t === 'gasto' && ym(e.f) === ym(now)), e => fixAmt(R,e.x));
+  const free = r2(cur.free - Math.max(0, cuotas - T.debt.need) - fijos), usual = usualRoom(R,now,T.debt.quota > 0);
+  const short = r2(Math.max(0, need && cur.inc ? need - free : 0, usual === null ? 0 : quota - Math.max(0,usual)));
+  // Tono: señalar y sugerir, nunca regañar. id sirve para ocultar esa sugerencia por este mes.
+  const hush = S.hush || [], add = (id, i, h, p, o) => hush.includes(`${ym(now)}:${id}`) || out.push({id, i, h, p, ...o});
+  for (const t of on) {
+    const nm = targetName(R,t.x), id = t.x.id, v = TIPO[t.x.tipo][1].toLowerCase();
+    if (t.s === 'cierre') add(id,'clock',`${nm}: ${t.days ? t.days === 1 ? 'queda 1 día' : `quedan ${t.days} días` : 'termina hoy'}`,`Faltan ${$(t.left)}. Si puedes, es buen momento para completarla.`);
+    else if (t.s === 'atras') add(id,'flag',`${nm}: un poco por debajo de lo previsto`,t.need ? `Si puedes, ${v} ${$(t.need)} más este mes. Con ${$(t.quota)} al mes llegas a tiempo.` : `Este mes ya cumpliste. Con ${$(t.next)} al mes llegas a tiempo.`);
+    else if (t.s === 'adelante') add(id,'check',`${nm}: vas ${$(t.gap)} adelante`,t.next ? `Desde el próximo mes te basta con ${$(t.next)}.` : 'Ya casi llegas.');
+  }
+  if (need && !cur.inc) add('ingreso','plus',`Agrega tu ingreso de ${mName(ym(now))}`,'Así te digo si te alcanza para tus metas.',{go:'plan'});
+  else if (short > 0) {
+    let got = 0; const cuts = []; for (const c of cutIdeas(R,now)) if (got < short) { got += c.save; cuts.push(c); }
+    if (need > free) add('justo','flag','Este mes viene justo',`Después de cuotas y fijos te quedan ${$(Math.max(0,free))}, y tus metas piden ${$(need)}.`);
+    else add('justo','flag','Tus metas van un poco altas',`Piden ${$(quota)} al mes y sueles tener ${$(Math.max(0,usual))} libres.`);
+    for (const c of cuts) add('cut'+c.c,c.c,`Una idea: ${$(c.save)} menos en ${c.c}`,`Sueles gastar unos ${$(c.avg)} al mes. Sería un 20% menos.`,{cut:1});
+    if (got < short) add('ajuste','repeat','O ajusta la meta','Darle más tiempo o bajar el monto también funciona.');
+  } else if (need) add('alcanza','check','Te alcanza este mes',`Después de cuotas, fijos y metas te quedan ${$(r2(free-need))}.`);
+  const extra = cur.tx.filter(x => x.t === 'ingreso' && x.c !== 'Sueldo').sort((a,b) => b.a - a.a)[0], late = on.find(t => t.s === 'atras');
+  if (late && extra && need <= free) { const v = Math.min(extra.a, free, late.left, r2(Math.max(-late.gap, late.need))); if (v > 0) add('extra','plus',`¿Y si usas parte de ${extra.d}?`,`Te entraron ${$(extra.a)} extra. Hasta ${$(v)} te acercarían a tu meta.`); }
+  const pl = S.plan || {}, set = !!(pl.ahorro || pl.inversion || Object.keys(S.budgets||{}).length);
+  const fix = set && (T.goal.quota > (pl.ahorro||0) || T.inv.quota > (pl.inversion||0)) ? {ahorro:Math.max(pl.ahorro||0,T.goal.quota), inversion:Math.max(pl.inversion||0,T.inv.quota)} : null;
+  return {list:l, on, T, need, quota, free, usual, short, tips:out, fix};
 }
 
 // ---------- categorías y texto ----------
@@ -382,8 +455,14 @@ export function tips(R, now = ymd()) {
   if (rated.length && debts.length > 1) add(60,'debt',`${rated[0].n} es tu deuda más cara`,`Cobra ${rated[0].tasa}% al año. Todo pago extra ahorra más intereses ahí que en las otras.`,'deudas');
   for (const g of live(R,'goal')) {
     const miss = r2((g.meta||0) - goalHas(R,g)); if (!g.meta) continue;
-    if (miss <= 0) { add(40,'check',`Llegaste a tu meta: ${g.n}`,`Ya tienes ${$(goalHas(R,g))}.`,'ahorros'); continue; }
+    if (miss <= 0) { add(40,'check',`Completaste ${g.n}`,`Ya tienes ${$(goalHas(R,g))}.`,'ahorros'); continue; }
     if (g.fin && ym(g.fin) >= m) { const n = Math.max(1,(+g.fin.slice(0,4)-+m.slice(0,4))*12 + +g.fin.slice(5,7) - +m.slice(5,7)); add(45,'goal',`${g.n}: ${$(Math.ceil(miss/n*100)/100)} al mes`,`Con eso llegas en ${mName(g.fin,1)}. Te faltan ${$(miss)}.`,'ahorros'); }
+  }
+  for (const t of targets(R,now)) if (!(S.hush||[]).includes(`${m}:${t.x.id}`)) {
+    const n = targetName(R,t.x), v = TIPO[t.x.tipo][1].toLowerCase();
+    if (t.s === 'cierre') add(56,'clock',`Tu meta termina ${t.days ? `en ${t.days} día${t.days > 1 ? 's' : ''}` : 'hoy'}`,`${n}. Faltan ${$(t.left)}, si puedes.`,'metas');
+    else if (t.s === 'atras' && t.need) add(59,'flag','Una meta va un poco por debajo',`${n}. Si puedes, ${v} ${$(t.need)} más este mes.`,'metas');
+    else if (t.s === 'lograda' && t.to >= m) add(57,'check','¡Meta cumplida!',`${n}: llegaste a ${$(t.done)}.`,'metas');
   }
   if (cur.inc > 0 && !cur.goal && cur.free > 0 && day >= 10) add(55,'goal','Todavía no has ahorrado este mes',`Tienes ${$(cur.free)} disponibles. Aunque sea poco, aparta algo.`,'ahorros');
   return out.sort((a,b) => b.w - a.w);
@@ -411,6 +490,7 @@ export function sample(now = ymd()) {
   const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:0,f:s}), z = put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:0,f:s});
   [[862,404],[841.5,408],[914.3,412]].forEach((v,j) => [i,z].forEach((ref,q) => put({k:'val',ref,a:v[q],t:1,f:at(addM(m,j-3),25),...(q ? {} : {via:'foto'})})));
   put({k:'move',rk:'inv',ref:i,a:75,f:at(m,1)});
+  put({k:'target',tipo:'goal',a:1500,meses:12,m0:addM(m,-5)}); put({k:'target',tipo:'inv',a:225,meses:3,m0:addM(m,-1),rep:1});
   put({...DEFAULTS, u:1, budgets:{Casa:320,Mercado:250,Servicios:35,Transporte:60,Salud:60,Restaurantes:80,Compras:60,Entretenimiento:40,'Suscripciones':15}, plan:{ahorro:250,inversion:75}});
   return R;
 }

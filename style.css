@@ -140,3 +140,6 @@ dialog{width:min(520px,calc(100vw - 32px));margin:auto;border-radius:28px;max-he
 .row.off{opacity:.65}.note2{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:16px;padding:10px 10px 10px 16px;font-size:14px;font-weight:600}.note2 .b:not(.dark){background:var(--card)}.note2 .tag{padding:0;margin:0;background:none;font-size:14px}
 /* más aire */
 .plan .cat{padding:16px 0}.plan .ln>span:last-child{font-weight:600}.plan .ln small{font-weight:400}.card .fx+.day{margin-top:14px}.card>.acts>.b{min-width:120px}.card>.b.link{margin-top:10px}
+/* metas */
+.prev{background:var(--pop);color:var(--popink);border-radius:18px;padding:16px 18px;display:grid;gap:4px}.prev b{font-size:22px;letter-spacing:-.02em}.prev small{color:inherit;line-height:1.45}.dur .chip{flex:1;justify-content:center;padding:0 8px;white-space:nowrap}.num small{font-size:15px;font-weight:500;letter-spacing:0}.tline{margin-top:12px}.tr,.now td{background:var(--soft)}td .i{width:18px;height:18px;color:var(--acc)}.tipr .del{margin:-4px -10px 0 0}.tipr+.full{margin-top:14px}
+.tline{margin:14px 0 6px}.seg.full button{padding:0 8px;line-height:1.2}
