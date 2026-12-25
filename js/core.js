@@ -6,6 +6,8 @@
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
+//   k:'val'  foto del valor     {ref, a, f, t, via?:'foto'}   cuánto valía una inversión ese día
+//   (t = momento en que se anotó; ordena lo que pasó el mismo día)
 //   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
 export const CATS = {
@@ -71,10 +73,34 @@ export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', ra
 export const settings = R => ({...DEFAULTS, ...(R.set || {})});
 export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
 
+const byWhen = (a,b) => a.f === b.f ? (a.t||0) - (b.t||0) : a.f < b.f ? -1 : 1;
 export const debtLeft = (R, d) => r2(d.total + sum(moves(R,d.id), x => x.cargo ? x.a : -x.a));
 export const goalHas = (R, g) => r2((g.base||0) + sum(moves(R,g.id), x => x.a));
 export const invIn = (R, i) => r2((i.base||0) + sum(moves(R,i.id), x => x.a));
-export const invVal = (R, i) => r2(invIn(R,i) + (i.adj||0));
+// Historia de una inversión: cada valor anotado manda desde ese día; los aportes posteriores se le suman.
+export function invHist(R, i) {
+  let v = r2((i.base||0) + (i.adj||0));
+  const rows = [{id:i.id, k:'start', f:i.f, a:i.base||0, v}];
+  for (const x of [...live(R,'move'), ...live(R,'val')].filter(x => x.ref === i.id).sort(byWhen)) {
+    const was = v; v = r2(x.k === 'val' ? x.a : v + x.a);
+    rows.push({id:x.id, k:x.k, f:x.f, a:x.a, v, d:r2(v - was), via:x.via});
+  }
+  return rows;
+}
+export const invVal = (R, i) => invHist(R,i).pop().v;
+export const invLast = (R, i) => live(R,'val').filter(x => x.ref === i.id).sort(byWhen).pop();
+
+// Todo lo que ha pasado, de lo más nuevo a lo más viejo. only: '' | 'tx' | 'debt' | 'goal' | 'inv'
+export function events(R, only = '') {
+  const out = [], add = (s, x, h, p, a, o) => out.push({s, id:x.id, f:x.f, t:x.t > 0 ? x.t : x.u || 0, h, p, a, ...o});
+  if (!only || only === 'tx') for (const x of live(R,'tx')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:x.t === 'ingreso' ? x.a : -x.a, c:x.t === 'ingreso' ? 'plus' : x.c});
+  for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
+    add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Meta creada' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
+    if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? 'Valor con foto' : 'Valor a mano' : x.a < 0 ? 'Retiro' : 'Aporte', x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
+    for (const x of moves(R,o.id)) add(s, x, o.n, s === 'debt' ? (x.cargo ? 'Compra nueva' : 'Pago') : x.a < 0 ? 'Dinero sacado' : 'Dinero apartado', s === 'debt' && !x.cargo ? -x.a : x.a);
+  }
+  return out.sort((a,b) => a.f === b.f ? b.t - a.t : a.f < b.f ? 1 : -1);
+}
 
 // Mes a mes: con cuánto empezó, cuánto se pagó y cuánto pasa al siguiente.
 export function debtMonths(R, d, now = ymd()) {
@@ -174,6 +200,19 @@ export function parseReceipt(text, R = {}, today = ymd()) {
     return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f};
   });
 }
+// Foto de una cuenta de inversión leída sin IA: el monto junto a "valor total", "saldo", etc.; si no, el más grande.
+export function parseBalance(text, R = {}, today = ymd()) {
+  const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+  const amts = l => [...(l || '').matchAll(/([+\-−]\s*)?([$€£]|\b(?:bs|usd|eur)\b\.?)?\s*(\d[\d.,]*)(\s*%)?/gi)].filter(m => !m[1] && !m[4] && (m[2] || /[.,]\d{2}$/.test(m[3]) || /\d[.,]\d{3}/.test(m[3])) && !/^\d{1,2}[.]\d{1,2}[.]\d{2,4}$/.test(m[3])).map(m => num(m[3])).filter(x => x > 0);
+  const strong = /(valor|saldo|balance|patrimonio|value|equity)\s*(total|de (la|tu) cuenta|actual|neto|del portafolio)?|total\s*(balance|value|equity)|portafolio|portfolio/, bad = /disponible|available|efectivo|cash|ganancia|gain|rendimiento|aportad|invertid[oa]|deposit/;
+  let a = 0;
+  for (const want of [l => strong.test(l) && /total|cuenta|portafolio|portfolio|patrimonio|net/.test(l), l => strong.test(l), l => /\btotal\b/.test(l)]) {
+    const i = lines.findIndex((l,i) => { const n = norm(l); return want(n) && !bad.test(n) && (amts(l).length || amts(lines[i+1]).length); });
+    if (i >= 0) { a = (amts(lines[i]).length ? amts(lines[i]) : amts(lines[i+1]))[0]; break; }
+  }
+  if (!a) a = Math.max(0, ...lines.filter(l => !bad.test(norm(l))).flatMap(amts));
+  return a ? {a:r2(a), two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text, today) || today, n:'', tipo:'', base:0} : null;
+}
 export const isDup = (R, x) => live(R,'tx').some(y => y.t === x.t && y.f === x.f && Math.abs(y.a - x.a) < .01 && (norm(y.d).slice(0,5) === norm(x.d).slice(0,5)));
 
 // ---------- plan del mes: repartir lo que entra ----------
@@ -256,7 +295,8 @@ export function sample(now = ymd()) {
   if (D >= 14) put({k:'move',rk:'debt',ref:p,a:50,f:at(m,14)});
   const v = put({k:'goal',n:'Viaje a la playa',base:180,meta:900,fin:at(addM(m,6),1),f:s}), e = put({k:'goal',n:'Fondo de emergencia',base:700,meta:2000,fin:'',f:s});
   put({k:'move',rk:'goal',ref:v,a:120,f:at(addM(m,-1),5)}); put({k:'move',rk:'goal',ref:v,a:100,f:at(m,1)}); put({k:'move',rk:'goal',ref:e,a:80,f:at(m,1)});
-  const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:64.3,f:s}); put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:12,f:s});
+  const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:0,f:s}), z = put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:0,f:s});
+  [[862,404],[841.5,408],[914.3,412]].forEach((v,j) => [i,z].forEach((ref,q) => put({k:'val',ref,a:v[q],t:1,f:at(addM(m,j-3),25),...(q ? {} : {via:'foto'})})));
   put({k:'move',rk:'inv',ref:i,a:75,f:at(m,1)});
   put({...DEFAULTS, u:1, budgets:{Casa:320,Mercado:250,Servicios:35,Transporte:60,Salud:60,Restaurantes:80,Compras:60,Entretenimiento:40,'Suscripciones':15}, plan:{ahorro:250,inversion:75}});
   return R;

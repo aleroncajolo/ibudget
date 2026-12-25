@@ -25,7 +25,18 @@ const PR = {set:{...C.DEFAULTS,budgets:{Casa:300},plan:{ahorro:100}},i:{id:'i',k
 const pl = C.plan(PR,'2026-03','2026-03-05'); eq([pl.debt,pl.total,pl.rest,pl.pend],[50,450,550,100],'plan');
 const sg = C.suggest(PR,'2026-03','2026-03-05'); eq([sg.cats,sg.trimmed],[{Casa:305,Compras:545},true],'sugerencia'); eq(50+sg.ahorro+305+545 <= 1000,true,'la sugerencia alcanza');
 eq(C.suggest({},'2026-03'),null,'sin ingreso no sugiere');
+// Inversiones: valores con fecha
+const V = {i:{id:'i',k:'inv',n:'Fondo',base:100,adj:0,f:'2026-01-01'},m:{id:'m',k:'move',rk:'inv',ref:'i',a:50,f:'2026-02-01',t:5},v:{id:'v',k:'val',ref:'i',a:170,f:'2026-02-01',t:9}};
+eq([C.invVal(V,V.i),C.invIn(V,V.i),C.invHist(V,V.i).pop().d],[170,150,20],'el valor anotado manda');
+const V2 = {...V, n:{id:'n',k:'move',rk:'inv',ref:'i',a:-20,f:'2026-03-01',t:12}, o:{id:'o',k:'val',ref:'i',a:90,f:'2026-01-15',t:20}};
+eq([C.invVal(V2,V.i),C.invLast(V2,V.i).id],[150,'v'],'aportes después se suman y una fecha vieja no cambia el valor de hoy');
+eq(C.invVal({...V, v:{...V.v,del:1}},V.i),150,'borrar un valor vuelve al anterior'); eq(C.invVal({i:{...V.i,adj:7}},{...V.i,adj:7}),107,'datos de antes siguen igual');
+eq(C.events(V2,'inv').map(e => e.id),['n','v','m','o','i'],'historial en orden'); eq(C.events({...V, i:{...V.i,del:1}}).length,0,'historial sin borrados');
+const bal = (t, S) => { const x = C.parseBalance(t, S || {}, '2026-03-05'); return x && [x.a, x.two]; };
+eq(bal('Mi cuenta\nValor total\n$12,345.67\n+$234.10 (1.9%)\nEfectivo disponible $20,000.00'),[12345.67,false],'saldo debajo del título');
+eq(bal('Portfolio value $1,020.50\nAAPL $800.00\n+2.5%'),[1020.5,false],'saldo en la misma línea'); eq(bal('BTC\n$310.20\nETH\n$95.00'),[310.2,false],'sin título, el mayor');
+eq(bal('Saldo total Bs 45.300,20',{set:{...C.DEFAULTS,cur2:'VES',rate:40}}),[45300.2,true],'bolívares'); eq(bal('hola 12:30 5%'),null,'sin montos');
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
-eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
+eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(C.live(s,'inv'), i => C.invVal(s,i)),1401.3,'ejemplo de inversiones'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
 print(JSON.stringify({...mo,tx:0,days:0})); print(C.tips(s,'2026-12-25').map(t=>'- '+t.h+' | '+t.p).join('\n'));
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');

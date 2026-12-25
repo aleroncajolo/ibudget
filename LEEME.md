@@ -36,6 +36,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 
 - **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
 - **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes, en cada aparato. Las fotos se envían a Google.
+- **Inversiones:** una captura de la cuenta actualiza su valor. Cada valor queda guardado con su fecha en el historial.
 
 ## Archivos
 
