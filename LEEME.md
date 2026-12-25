@@ -23,14 +23,14 @@ Necesita que la app ya tenga su enlace publicado.
 1. Entra a https://console.cloud.google.com y crea un proyecto llamado "ibudget".
 2. Busca **Google Drive API** y toca **Habilitar**.
 3. En **Google Auth Platform**, configura la app: nombre "ibudget", tu correo, público **Externo**.
-4. En **Acceso a los datos**, agrega el permiso `.../auth/drive.appdata`.
+4. En **Acceso a los datos**, agrega el permiso `.../auth/drive.file`.
 5. En **Clientes**, crea uno de tipo **Aplicación web**:
    - Orígenes de JavaScript: `https://TU-USUARIO.github.io`
    - URI de redireccionamiento: el enlace completo de la app, con la barra final.
 6. Copia el **ID de cliente** (no el secreto) y pégalo en `js/config.js`.
 7. En **Público**, publica la app para que la use cualquiera. Mientras esté "En prueba", solo entran los correos que agregues ahí. Google puede pedir una verificación básica.
 
-La app solo ve su propio archivo dentro de Drive, nada más.
+Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece la carpeta "ibudget" con la hoja "Mis finanzas" y el archivo de datos. La app solo ve lo que ella misma creó.
 
 ## Fotos
 
@@ -40,6 +40,7 @@ La app solo ve su propio archivo dentro de Drive, nada más.
 ## Archivos
 
 - `js/core.js` datos, cálculos, categorías y recomendaciones
+- `js/xlsx.js` la hoja de cálculo
 - `js/ai.js` lectura de fotos · `js/drive.js` sincronización · `js/app.js` pantallas
 - `style.css` diseño, del teléfono hacia la compu
 - Al publicar cambios grandes, sube el número `V` en `sw.js`.

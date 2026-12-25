@@ -6,7 +6,7 @@
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
-//   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets}
+//   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
 export const CATS = {
   'Mercado': ['mercado','super','automercado','bodegon','bodega','carniceria','panaderia','fruteria','verduras','walmart','costco','aldi','lidl','publix','central madeirense','excelsior','gama','plaza','farmatodo mercado','groceries'],
@@ -67,7 +67,7 @@ export function merge(a, b) {
   for (const [id, x] of Object.entries(b || {})) if (x && x.k && (!out[id] || (x.u||0) > (out[id].u||0))) out[id] = x;
   return out;
 }
-export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'azul', budgets:{}};
+export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'azul', budgets:{}, plan:{}};
 export const settings = R => ({...DEFAULTS, ...(R.set || {})});
 export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
 
@@ -116,16 +116,18 @@ export function month(R, m) {
 
 // ---------- categorías y texto ----------
 const word = (hay, w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '($|[^a-z0-9])').test(hay);
-export function guess(desc, R = {}, t = 'gasto') {
-  const n = norm(desc);
-  if (!n) return t === 'ingreso' ? 'Sueldo' : 'Otros';
+export const guess = (desc, R, t) => classify(desc, R, t).c;
+// sure = false cuando no hay ninguna pista: ahí la app pregunta.
+export function classify(desc, R = {}, t = 'gasto') {
+  const n = norm(desc), ok = c => ({c, sure:true});
+  if (!n) return {c: t === 'ingreso' ? 'Sueldo' : 'Otros', sure:false};
   // Primero lo que la persona ya corrigió antes
   const past = live(R,'tx').filter(x => x.t === t && norm(x.d) === n).sort((a,b) => b.u - a.u)[0];
-  if (past) return past.c;
-  if (t === 'ingreso') return /sueldo|salario|quincena|nomina|payroll/.test(n) ? 'Sueldo' : /venta|vendi/.test(n) ? 'Ventas' : /freelance|proyecto|cliente|extra/.test(n) ? 'Trabajos extra' : 'Otros ingresos';
+  if (past) return ok(past.c);
+  if (t === 'ingreso') return ok(/sueldo|salario|quincena|nomina|payroll/.test(n) ? 'Sueldo' : /venta|vendi/.test(n) ? 'Ventas' : /freelance|proyecto|cliente|extra/.test(n) ? 'Trabajos extra' : 'Otros ingresos');
   let best = '', cat = 'Otros';
   for (const [c, ws] of Object.entries(CATS)) for (const w of ws) if (w.length > best.length && word(n, w)) { best = w; cat = c; }
-  return cat;
+  return {c:cat, sure:!!best};
 }
 const INC = /\b(sueldo|salario|quincena|nomina|cobre|me pagaron|ingreso|deposito|vendi|venta)\b/;
 // "café 5, uber 12.30 ayer, mercado 80" → tres movimientos
@@ -142,7 +144,7 @@ export function parseText(text, R = {}, today = ymd()) {
     d = d.replace(/\b(ayer|hoy|bs\.?|bolivares|ves|usd|eur|cop|mxn|dolares|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de)\s+/i,'').replace(/\s+(por|en|de|a)\s*$/i,'').trim();
     const t = INC.test(norm(part)) ? 'ingreso' : 'gasto';
     const dt = new Date(+today.slice(0,4), +today.slice(5,7)-1, +today.slice(8,10) - (y ? 1 : 0));
-    out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : 'Sin nombre', c: guess(d,R,t), f: ymd(dt)});
+    out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : 'Sin nombre', ...classify(d,R,t), f: ymd(dt)});
   }
   return out;
 }
@@ -165,14 +167,39 @@ export function parseReceipt(text, R = {}, today = ymd()) {
   const tot = lines.filter(l => /total/i.test(l) && !/sub\s*-?\s*total|items|art[ií]culos/i.test(l)).map(amt).filter(x => x > 0);
   if (tot.length) {
     const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\d{5}/i.test(l)) || 'Compra';
-    return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), c:guess(d,R), f}];
+    return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f}];
   }
   return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
     const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) ? 'ingreso' : 'gasto';
-    return {t, a, two, d, c:guess(d,R,t), f:findDate(l,today) || f};
+    return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f};
   });
 }
 export const isDup = (R, x) => live(R,'tx').some(y => y.t === x.t && y.f === x.f && Math.abs(y.a - x.a) < .01 && (norm(y.d).slice(0,5) === norm(x.d).slice(0,5)));
+
+// ---------- plan del mes: repartir lo que entra ----------
+export function plan(R, m, now = ymd()) {
+  const S = settings(R), x = month(R, m), P = S.plan || {}, isCur = m === ym(now);
+  const cuotas = isCur ? sum(live(R,'debt').filter(d => d.cuota), d => { const u = debtDue(R,d,now); return u.s === 'proxima' ? 0 : Math.min(d.cuota, Math.max(0,u.left) + (u.paid||0)); }) : 0;
+  const o = {inc:x.inc, debt:Math.max(cuotas, x.debt), ahorro:P.ahorro||0, inversion:P.inversion||0, cats:S.budgets||{}, used:x};
+  o.set = !!(o.ahorro || o.inversion || Object.keys(o.cats).length);
+  o.total = r2(o.debt + o.ahorro + o.inversion + sum(Object.values(o.cats), v => v)); o.rest = r2(o.inc - o.total);
+  // Lo planeado que todavía no se ha apartado este mes
+  o.pend = r2(Math.max(0, o.ahorro - Math.max(0,x.goal)) + Math.max(0, o.inversion - Math.max(0,x.inv)));
+  return o;
+}
+const NEED = ['Mercado','Casa','Servicios','Salud','Transporte','Educación'];
+// Propuesta según lo que de verdad se gasta: lo necesario completo, los gustos
+// recortados hasta 30% si no alcanza, y de 10% a 20% del ingreso para ahorro.
+export function suggest(R, m, now = ymd()) {
+  const p = plan(R, m, now), inc = p.inc; if (!(inc > 0)) return null;
+  let h = [1,2,3].map(i => month(R, addM(m,-i))).filter(x => x.exp > 0); if (!h.length) h = [p.used].filter(x => x.exp > 0);
+  const step = 10 ** (Math.floor(Math.log10(inc)) - 2) / 2, up = v => r2(Math.ceil(v/step - 1e-9)*step), down = v => r2(Math.max(0, Math.floor(v/step + 1e-9)*step));
+  const avg = {}; for (const x of h) for (const [c,v] of Object.entries(x.cats)) avg[c] = (avg[c]||0) + v/h.length;
+  const free = inc - p.debt, need = sum(Object.keys(avg).filter(c => NEED.includes(c)), c => up(avg[c])), fun = Object.keys(avg).filter(c => !NEED.includes(c));
+  const funAll = sum(fun, c => up(avg[c])), k = funAll ? Math.max(.7, Math.min(1, (free - need - inc*.1)/funAll)) : 1;
+  const cats = {}; for (const c of Object.keys(avg)) cats[c] = NEED.includes(c) ? up(avg[c]) : Math.max(step, down(up(avg[c])*k));
+  return {cats, ahorro:down(Math.min(inc*.2, free - sum(Object.values(cats), v => v))), months:h.length, trimmed:k < 1};
+}
 
 // ---------- recomendaciones ----------
 export function tips(R, now = ymd()) {
@@ -185,7 +212,10 @@ export function tips(R, now = ymd()) {
     else if (s.s === 'pendiente' && s.in <= 7) add(90,'clock',`${d.n} vence ${s.in === 0 ? 'hoy' : s.in === 1 ? 'mañana' : `en ${s.in} días`}`,`Aparta ${$(s.need)} antes de gastar en otra cosa.`,'deudas');
   }
   if (cur.inc > 0 && cur.free < 0) add(95,'alert','Este mes está saliendo más de lo que entra',`Vas ${$(-cur.free)} por encima de tus ingresos.`,'movimientos');
-  if (!cur.inc && cur.exp > 0) add(80,'plus','Falta tu ingreso del mes','Agrégalo para saber cuánto te queda disponible de verdad.','movimientos');
+  if (!cur.inc) add(98,'plus',`Falta tu ingreso de ${mName(m)}`,'Agrégalo para saber cuánto te queda disponible de verdad.','plan');
+  const pl = plan(R,m,now);
+  if (cur.inc && pl.set && pl.rest < 0) add(75,'alert','Tu plan suma más de lo que entra',`Repartiste ${$(-pl.rest)} de más. Baja algún límite.`,'plan');
+  if (cur.inc && !pl.set) add(58,'plan','Reparte tu ingreso',`Tienes ${$(cur.inc)} este mes. Decide cuánto va a cada cosa.`,'plan');
   for (const [c,b] of Object.entries(S.budgets||{})) if (b > 0) {
     const x = cur.cats[c] || 0;
     if (x > b) add(85,'alert',`Te pasaste del límite en ${c}`,`Llevas ${$(x)} de ${$(b)}.`,'movimientos');
@@ -228,6 +258,6 @@ export function sample(now = ymd()) {
   put({k:'move',rk:'goal',ref:v,a:120,f:at(addM(m,-1),5)}); put({k:'move',rk:'goal',ref:v,a:100,f:at(m,1)}); put({k:'move',rk:'goal',ref:e,a:80,f:at(m,1)});
   const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:64.3,f:s}); put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:12,f:s});
   put({k:'move',rk:'inv',ref:i,a:75,f:at(m,1)});
-  put({...DEFAULTS, u:1, budgets:{Restaurantes:80,Mercado:250}});
+  put({...DEFAULTS, u:1, budgets:{Casa:320,Mercado:250,Servicios:35,Transporte:60,Salud:60,Restaurantes:80,Compras:60,Entretenimiento:40,'Suscripciones':15}, plan:{ahorro:250,inversion:75}});
   return R;
 }

@@ -15,8 +15,16 @@ eq(C.month(D,'2026-03').debt,0,'un cargo no es un pago');
 // Combinar aparatos
 const a = {x:{id:'x',k:'tx',u:1,a:1},y:{id:'y',k:'tx',u:5,a:2}}, b = {x:{id:'x',k:'tx',u:3,del:1},y:{id:'y',k:'tx',u:4,a:9},z:{id:'z',k:'tx',u:1}};
 eq([C.merge(a,b).x.del,C.merge(a,b).y.a,!!C.merge(a,b).z],[1,2,true],'combinar'); eq(C.live(C.merge(a,b),'tx').length,2,'borrado se respeta');
+eq(C.merge({set:{id:'set',k:'set',u:1,name:'Drive'}},{set:{id:'set',k:'set',u:1,name:'Nuevo'}}).set.name,'Drive','aparato nuevo adopta ajustes');
 eq(C.parseReceipt('FARMATODO CA\nRIF J-1234\nFecha 02/03/2026\nJabon 3,50\nSUBTOTAL 10,00\nTOTAL 11,60',{}, '2026-03-05').map(x=>[x.d,x.a,x.c,x.f]),[['FARMATODO CA',11.6,'Salud','2026-03-02']],'factura');
 eq(C.parseReceipt('Netflix -15.99\nUber 12.30',{}, '2026-03-05').length,2,'lista');
+// Dudas de categoría
+eq([C.classify('Inversiones Pérez').sure,C.classify('Netflix').sure,C.classify('kiosko',{a:{id:'a',k:'tx',t:'gasto',d:'Kiosko',c:'Mercado',u:2}}).sure],[false,true,true],'pregunta solo si no sabe');
+// Plan
+const PR = {set:{...C.DEFAULTS,budgets:{Casa:300},plan:{ahorro:100}},i:{id:'i',k:'tx',t:'ingreso',a:1000,d:'S',c:'Sueldo',f:'2026-03-01'},g:{id:'g',k:'tx',t:'gasto',a:301,d:'A',c:'Casa',f:'2026-02-01'},h:{id:'h',k:'tx',t:'gasto',a:700,d:'Z',c:'Compras',f:'2026-02-01'},d:{id:'d',k:'debt',n:'V',total:500,cuota:50,dia:10,f:'2026-01-05'}};
+const pl = C.plan(PR,'2026-03','2026-03-05'); eq([pl.debt,pl.total,pl.rest,pl.pend],[50,450,550,100],'plan');
+const sg = C.suggest(PR,'2026-03','2026-03-05'); eq([sg.cats,sg.trimmed],[{Casa:305,Compras:545},true],'sugerencia'); eq(50+sg.ahorro+305+545 <= 1000,true,'la sugerencia alcanza');
+eq(C.suggest({},'2026-03'),null,'sin ingreso no sugiere');
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
 eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
 print(JSON.stringify({...mo,tx:0,days:0})); print(C.tips(s,'2026-12-25').map(t=>'- '+t.h+' | '+t.p).join('\n'));
