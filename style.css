@@ -12,7 +12,10 @@ b,strong{font-weight:600}small{font-size:13px;color:var(--mute);font-weight:400}
 
 /* estructura: la base es el teléfono; más abajo se amplía para tablet y compu */
 main{padding:max(14px,env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
-nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--card);display:flex;justify-content:space-around;align-items:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;box-shadow:0 -4px 24px #0000000f}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--card);display:flex;justify-content:space-around;align-items:center;padding:6px 6px max(6px,calc(env(safe-area-inset-bottom) - 10px));border-radius:24px 24px 0 0;box-shadow:0 -4px 24px #0000000f}
+/* iPhone: la barra del navegador puede dejar una franja bajo el menú; el fondo sigue hacia abajo para taparla */
+nav::after{content:'';position:absolute;top:calc(100% - 1px);left:0;right:0;height:160px;background:var(--card)}
+html{min-height:calc(100% + env(safe-area-inset-top));overflow-x:clip}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:14px;font-size:12px;font-weight:600;color:var(--mute)}nav [aria-current]{color:var(--deep)}nav [aria-current] svg{stroke-width:2.5}
 nav .wide-only,.pc{display:none}nav i{font-style:normal}nav .mate{color:var(--deep)}
 nav .fab{flex:none;width:56px;height:56px;border-radius:50%;margin:-24px 4px 0;justify-content:center;padding:0;background:var(--deep);color:#fff}.fab span,.logo,nav .sync{display:none}
@@ -91,7 +94,7 @@ dialog header{position:sticky;top:0;background:var(--card);display:flex;justify-
 /* tablet */
 @media(min-width:761px){
 main{margin-left:232px;padding:28px clamp(20px,3vw,44px) 60px;max-width:1360px}.grid{gap:16px}
-nav{inset:0 auto 0 0;width:232px;padding:28px 16px 20px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;border-radius:0;box-shadow:none}
+nav::after{display:none}html{min-height:100%}nav{inset:0 auto 0 0;width:232px;padding:28px 16px 20px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;border-radius:0;box-shadow:none}
 nav .wide-only{display:flex}.pc{display:inline}.ph,.pair{display:none}nav .mate{color:var(--mute)}nav button{flex:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:15px}nav button:hover,nav [aria-current]{background:var(--soft);color:var(--ink)}
 .logo{display:block;order:-2;font-size:30px;font-weight:700;line-height:1.5;letter-spacing:-.04em;padding:0 14px 20px;color:var(--deep)}
 nav .fab{order:-1;width:auto;height:auto;border-radius:14px;margin:0 0 12px;padding:12px 14px;justify-content:flex-start}nav .fab:hover{background:var(--deep2);color:#fff}.fab span{display:inline}nav .sync{display:flex;margin-top:auto;font-size:13px}
