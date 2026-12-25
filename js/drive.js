@@ -1,7 +1,7 @@
 // Copia en la carpeta privada de la app dentro del Google Drive de cada persona.
 // La app solo puede ver su propio archivo, nada más del Drive.
 import {GOOGLE_CLIENT_ID} from './config.js';
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', T = 'mio.token', ON = 'mio.drive', FILE = 'mio-datos.json';
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', T = 'mio.token', ON = 'mio.drive', FILE = 'ibudget-datos.json';
 export const available = !!GOOGLE_CLIENT_ID;
 export const enabled = () => available && localStorage.getItem(ON) === '1';
 const token = () => { try { const t = JSON.parse(sessionStorage.getItem(T)); return t && t.exp > Date.now() + 60000 ? t.v : ''; } catch { return ''; } };
@@ -36,7 +36,7 @@ export async function sync(onRemote) {
   const q = await (await api('drive/v3/files?spaces=appDataFolder&orderBy=createdTime&fields=files(id)&q=' + encodeURIComponent(`name='${FILE}'`))).json();
   let id = q.files?.[0]?.id, remote = {};
   if (id) remote = (await (await api(`drive/v3/files/${id}?alt=media`)).json()).R || {};
-  const all = JSON.stringify({app:'mio', v:1, R:onRemote(remote)});
+  const all = JSON.stringify({app:'ibudget', v:1, R:onRemote(remote)});
   if (!id) id = (await (await api('drive/v3/files', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:FILE, parents:['appDataFolder']})})).json()).id;
   await api(`upload/drive/v3/files/${id}?uploadType=media`, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:all});
 }

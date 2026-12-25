@@ -1,4 +1,4 @@
-# Mío
+# ibudget
 
 App de finanzas personales: gastos, deudas, ahorros e inversiones. Es una página web instalable, sin servidor y sin costos. Los datos de cada persona se quedan en su aparato y, si quiere, en su propio Google Drive.
 
@@ -20,9 +20,9 @@ Luego abre http://localhost:4173
 
 Necesita que la app ya tenga su enlace publicado.
 
-1. Entra a https://console.cloud.google.com y crea un proyecto llamado "Mio".
+1. Entra a https://console.cloud.google.com y crea un proyecto llamado "ibudget".
 2. Busca **Google Drive API** y toca **Habilitar**.
-3. En **Google Auth Platform**, configura la app: nombre "Mío", tu correo, público **Externo**.
+3. En **Google Auth Platform**, configura la app: nombre "ibudget", tu correo, público **Externo**.
 4. En **Acceso a los datos**, agrega el permiso `.../auth/drive.appdata`.
 5. En **Clientes**, crea uno de tipo **Aplicación web**:
    - Orígenes de JavaScript: `https://TU-USUARIO.github.io`

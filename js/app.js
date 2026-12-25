@@ -17,6 +17,7 @@ function save(...items) {
   const ok = store(); queueSync(); return ok;
 }
 const load0 = () => { try { const d = JSON.parse(localStorage.getItem(LS)); return d && !d.demo ? C.merge(R, d.R) : {}; } catch { return {}; } };
+const look = () => S().theme === 'lila' ? 'lila' : 'azul';
 const S = () => C.settings(R), M = (n, short) => esc(C.money(n, S().cur, short));
 
 function queueSync() { if (demo || !Drive.enabled()) return; dirty = true; clearTimeout(timer); timer = setTimeout(doSync, 1500); }
@@ -143,9 +144,9 @@ function debtCard(d) {
 
 const NAV = [['inicio','home','Inicio'],['movimientos','list','Gastos'],['deudas','debt','Deudas'],['ahorros','goal','Ahorros'],['inversiones','inv','Inversión']];
 function render(top) {
-  document.documentElement.dataset.look = S().theme;
+  document.documentElement.dataset.look = look();
   const n = ([v,i,t]) => `<button type="button" data-a="ir" data-v="${v}" ${view === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${t}</span></button>`;
-  app.innerHTML = `<nav aria-label="Secciones"><strong class="logo">mío</strong>${NAV.slice(0,2).map(n).join('')}<button type="button" class="fab" data-a="nuevo" aria-label="Agregar">${ico('plus')}<span>Agregar</span></button>${NAV.slice(2).map(n).join('')}<button type="button" class="sync" data-a="sync">${ico('cloud')}<span></span></button></nav>
+  app.innerHTML = `<nav aria-label="Secciones"><strong class="logo">ibudget</strong>${NAV.slice(0,2).map(n).join('')}<button type="button" class="fab" data-a="nuevo" aria-label="Agregar">${ico('plus')}<span>Agregar</span></button>${NAV.slice(2).map(n).join('')}<button type="button" class="sync" data-a="sync">${ico('cloud')}<span></span></button></nav>
   <main>${demo ? `<div class="banner"><span><b>Datos de ejemplo</b></span>${btn('empezar','Empezar con los míos','sm dark')}</div>` : Drive.enabled() && !Drive.ready() ? `<div class="banner"><span>Conecta con Drive para traer los últimos cambios.</span>${btn('sync','Sincronizar','sm dark')}</div>` : ''}<div class="grid" data-view="${view}">${V[view]()}</div></main>`;
   paintSync(); if (top) scrollTo(0,0);
 }
@@ -276,7 +277,7 @@ function limitSheet(c) {
 function settingsSheet() {
   const s = S(), k = AI.getKey();
   open('Ajustes', `${F('s-n','Tu nombre',I('s-n',s.name,'maxlength="30"'))}
-  <div class="f"><span class="lb">Color</span><div class="looks">${[['bosque','Bosque'],['lila','Lila'],['noche','Azul']].map(([v,t]) => `<button type="button" data-a="look" data-v="${v}" data-look="${v}" aria-pressed="${s.theme === v}"><i></i>${t}</button>`).join('')}</div></div>
+  <div class="f"><span class="lb">Color</span><div class="looks">${[['azul','Azul'],['lila','Lila']].map(([v,t]) => `<button type="button" data-a="look" data-v="${v}" data-look="${v}" aria-pressed="${look() === v}"><i></i>${t}</button>`).join('')}</div></div>
   <div class="two">${F('s-c','Moneda principal',curSel('s-c',s.cur))}${F('s-2','Segunda moneda',curSel('s-2',s.cur2,'Ninguna'))}</div>${F('s-r','Tasa de cambio',N('s-r',s.rate || ''),'Cuántas unidades de la segunda equivalen a 1 de la principal. Se aplica a lo que agregues desde ahora.')}
   ${foot('Guardar ajustes')}
   <h3>Lectura de fotos con IA</h3><p class="mute">${k ? 'Activada en este aparato.' : 'Sin activarla, la app lee facturas claras en tu propio aparato. Con la IA de Google (Gemini) lee mejor, incluso capturas del banco con muchos gastos.'} Las fotos se envían a Google; en el plan gratis Google puede usarlas para mejorar sus productos, así que tapa números de cuenta.</p>
@@ -309,9 +310,9 @@ const A = {
   ponia: () => { const k = val('s-k'); if (k.length < 20) return toast('Pega la clave completa.'); AI.setKey(k); settingsSheet(); toast('IA activada en este aparato'); }, quitaria: () => { AI.setKey(''); settingsSheet(); },
   sync: () => { if (demo) return toast('Con datos de ejemplo no se sincroniza nada.'); if (!Drive.enabled()) return settingsSheet(); Drive.ready() ? doSync(true) : Drive.connect(); },
   conectar: () => demo ? toast('Primero empieza con tus datos.') : Drive.connect(), desconectar: () => { Drive.disconnect(); settingsSheet(); paintSync(); },
-  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app:'mio',v:1,R})],{type:'application/json'})); a.download = `mio-copia-${C.ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
+  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app:'ibudget',v:1,R})],{type:'application/json'})); a.download = `ibudget-copia-${C.ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
   restaurar: () => $('#restore').click(),
-  compartir: async () => { const url = location.origin + location.pathname; try { if (navigator.share) await navigator.share({title:'Mío', text:'Una app gratis para llevar tus finanzas', url}); else { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
+  compartir: async () => { const url = location.origin + location.pathname; try { if (navigator.share) await navigator.share({title:'ibudget', text:'Una app gratis para llevar tus finanzas', url}); else { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
   demo: () => { R = C.sample(); demo = true; store(); go('inicio'); }, empezar: () => { R = {}; demo = false; localStorage.removeItem(LS); welcome(); },
   todo: () => ask('¿Borrar todo?', `Se borran tus datos de este aparato y no se puede deshacer.${Drive.enabled() ? ' La copia de tu Drive se queda.' : ' Guarda una copia antes si no estás segura o seguro.'}`,'Sí, borrar','todosi'),
   todosi: () => { localStorage.removeItem(LS); AI.setKey(''); Drive.disconnect(); location.reload(); }
@@ -329,7 +330,7 @@ document.addEventListener('input', e => { if (e.target.id === 'buscar') { find =
 $('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; photos(f); });
 $('#restore').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (d.app !== 'mio' || !d.R) throw 0; if (demo) R = {}; demo = false; R = C.merge(R, d.R); store(); queueSync(); close(); go('inicio'); toast('Copia abierta. Se combinó con lo que tenías.'); } catch { toast('Ese archivo no es una copia de Mío.'); }
+  try { const d = JSON.parse(await f.text()); if (!['ibudget','mio'].includes(d.app) || !d.R) throw 0; if (demo) R = {}; demo = false; R = C.merge(R, d.R); store(); queueSync(); close(); go('inicio'); toast('Copia abierta. Se combinó con lo que tenías.'); } catch { toast('Ese archivo no es una copia de ibudget.'); }
 });
 const tip = $('#tip'), showTip = e => { const t = e.target.closest?.('[data-tip]'); tip.hidden = !t; if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.max(80, Math.min(innerWidth-80, e.clientX)) + 'px'; tip.style.top = e.clientY - 14 + 'px'; } };
 document.addEventListener('pointermove', showTip); document.addEventListener('pointerdown', showTip); addEventListener('scroll', () => tip.hidden = true, {passive:true});

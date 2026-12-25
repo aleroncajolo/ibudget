@@ -1,7 +1,7 @@
 // Abre sin internet. Primero busca lo nuevo en la red; si no hay, usa lo guardado.
-const V = 'mio-1', FILES = ['./','style.css','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','js/app.js','js/core.js','js/ai.js','js/drive.js','js/config.js'];
+const V = 'ibudget-1', FILES = ['./','style.css','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','js/app.js','js/core.js','js/ai.js','js/drive.js','js/config.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mio-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(mio|ibudget)-/.test(x) && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), mine = u.origin === location.origin, font = /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if (e.request.method !== 'GET' || !(mine || font)) return;

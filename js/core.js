@@ -67,7 +67,7 @@ export function merge(a, b) {
   for (const [id, x] of Object.entries(b || {})) if (x && x.k && (!out[id] || (x.u||0) > (out[id].u||0))) out[id] = x;
   return out;
 }
-export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'bosque', budgets:{}};
+export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'azul', budgets:{}};
 export const settings = R => ({...DEFAULTS, ...(R.set || {})});
 export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
 
