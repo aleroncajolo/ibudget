@@ -59,3 +59,9 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 Los datos de cada persona viven en su aparato y en su Drive, aparte del código. Para que siga así:
 - No cambiar el lugar donde se guardan (`mio.datos`, `ibudget-datos.json`) ni quitar o renombrar campos existentes. Los campos nuevos son opcionales.
 - `tests/versiones/` tiene datos hechos con cada versión publicada. `tests/run.sh` comprueba que se abren completos y con los mismos totales. Si falla, no se publica.
+
+## Categorías propias, forma de pago y chat
+
+- **Categorías:** al agregar un gasto, toca *Other / Otros* y escribe el nombre. Se cambia o se borra desde la categoría o desde Ajustes.
+- **Paid with / Pagado con:** opcional. Zelle, tarjeta, bolívares, efectivo u otro. Con una tarjeta anotada en Deudas, la compra se suma a esa deuda.
+- **Chat:** botón junto a Ajustes. Usa la clave de Gemini de cada persona y manda solo un resumen (`brief` en `js/core.js`), nunca el nombre, el correo ni la lista de movimientos.

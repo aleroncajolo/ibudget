@@ -126,4 +126,13 @@ for (const v of ['f9e07e9','80b57f0','916c6a9','b30bf12','069b594','e2d5e26','c8
 const vieja = {set:{id:'set',k:'set',cur:'USD',cur2:'VES',rate:900,u:1}, a:{id:'a',k:'tx',t:'gasto',a:10,d:'Pan',c:'Mercado',f:'2026-12-10',o:{a:9000,c:'VES',r:900},u:1}};
 eq([C.month(vieja,'2026-12').exp,C.byCur(vieja,'2026-12').b.exp,C.settings(vieja).rate],[10,9000,900],'bolívares anotados antes conservan su monto y su tasa');
 const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','mio'\]\.includes\(d\.app\)/.test(app),/ibudget-datos\.json/.test(read('js/drive.js'))],[true,true,true],'los datos siguen guardados en el mismo lugar');
+// Categorías propias y cómo se pagó
+{ const it = [], R = {set:{...C.DEFAULTS}}, a = C.newCat(' mascotas ',it), b = C.newCat('Mascotas',it); eq([a,b,it.length,it[0].id],['Mascotas','Mascotas',1,'cat:mascotas'],'categoría nueva una sola vez');
+  eq([C.newCat('mercado',it),C.newCat('  ',it),it.length],['Mercado','Otros',1],'no repite las que ya existen');
+  R[it[0].id] = {...it[0],u:1}; C.useCats(R); eq([Object.keys(C.CATS).at(-1),C.guess('mascotas perro',R),Object.keys(C.CATS).length],['Mascotas','Mascotas',C.BASE.length+1],'la categoría propia se usa');
+  C.useCats({}); eq(Object.keys(C.CATS),C.BASE,'sin restos de otra persona');
+  R.v = {id:'v',k:'debt',card:1,n:'Visa'}; eq([{t:'gasto',card:'v'},{t:'gasto',pay:'zelle'},{t:'gasto'},{t:'ingreso',pay:'zelle'}].map(x => C.payName(R,x)),['Visa','Zelle','',''],'pagado con'); }
+// Resumen para el asesor: totales correctos, sin nombre ni movimientos sueltos
+{ const R = C.sample('2026-12-25'); R.set = {...R.set,name:'Persona Secreta'}; R.zz = {id:'zz',k:'tx',t:'gasto',a:7,d:'Compra Privada',c:'Otros',f:'2026-12-20',u:1}; const b = C.brief(R,'2026-12-25'), m = C.month(R,'2026-12'), j = JSON.stringify(b);
+  eq([b.this_month.available,b.this_month.spent,b.debts.length],[m.free,m.exp,C.live(R,'debt').length],'resumen: totales'); eq([j.includes('Secreta'),j.includes('Privada'),/undefined|NaN/.test(j)],[false,false,false],'resumen: sin datos de más'); eq(b.goals.every(g => g.name && g.status && g.left !== undefined),true,'resumen: metas'); }
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');

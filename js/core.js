@@ -33,6 +33,21 @@ export const CATS = {
   'Educación': ['curso','universidad','colegio','libro','matricula','udemy','clase','escuela','course','university','school','book','tuition','class'],
   'Otros': []
 };
+// Categorías propias: {k:'cat', id:'cat:nombre', n, t:creada}. Se suman a CATS y se guardan con lo demás.
+export const BASE = Object.keys(CATS);
+export function useCats(R) {
+  for (const c of Object.keys(CATS)) if (!BASE.includes(c)) delete CATS[c];
+  for (const x of live(R,'cat').sort((a,b) => (a.t||0) - (b.t||0) || (a.id < b.id ? -1 : 1))) if (x.n && !Object.hasOwn(CATS, x.n)) CATS[x.n] = [norm(x.n)];
+}
+// Devuelve el nombre de la categoría; si no existe, deja en items el registro por guardar
+export function newCat(name, items) {
+  const n = String(name || '').replace(/[|<>"&]/g,'').replace(/\s+/g,' ').trim().slice(0,24), k = norm(n); if (!k) return 'Otros';
+  const old = Object.keys(CATS).find(c => norm(c) === k || norm(tr(c)) === k) || items.find(x => x.id === 'cat:' + k)?.n; if (old) return old;
+  const N = n[0].toUpperCase() + n.slice(1); items.push({id:'cat:' + k, k:'cat', n:N, t:Date.now()}); return N;
+}
+// Cómo se pagó (opcional): tx.pay. Con una tarjeta anotada en Deudas se guarda tx.card.
+export const PAY = {zelle:'Zelle', tarjeta:L('Tarjeta de crédito','Credit card'), bs:'Bolívares', efectivo:L('Efectivo','Cash'), otro:L('Otro','Other')};
+export const payName = (R, x) => x.t !== 'gasto' ? '' : x.card ? R[x.card]?.n || '' : PAY[x.pay] || '';
 export const INCATS = ['Sueldo','Trabajos extra','Ventas','Regalos','Otros ingresos'];
 // 1 = entró, -1 = salió, 0 = solo cambió de cuenta
 export const PASO = {'Me devolvieron':1,'Era para otra persona':1,'Pagué por alguien':-1,'Compra devuelta':-1,'Entre mis cuentas':0};
@@ -560,4 +575,22 @@ export function sample(now = ymd()) {
   put({k:'target',tipo:'goal',a:1500,meses:12,m0:addM(m,-5)}); put({k:'target',tipo:'inv',a:225,meses:3,m0:addM(m,-1),rep:1});
   put({...DEFAULTS, u:1, budgets:{Casa:320,Mercado:250,Servicios:35,Transporte:60,Salud:60,Restaurantes:80,Compras:60,Entretenimiento:40,'Suscripciones':15}, plan:{ahorro:250,inversion:75}});
   return R;
+}
+
+// ---------- resumen para el asesor ----------
+// Lo único que el chat manda a Gemini: totales por mes y categoría, y los nombres de deudas, metas, cuentas y fijos.
+// Sin el nombre de la persona, su correo ni la lista de movimientos.
+export function brief(R, now = ymd()) {
+  const S = settings(R), m = ym(now), cur = month(R,m), cats = x => Object.fromEntries(Object.entries(x.cats).sort((a,b) => b[1]-a[1]).map(([c,v]) => [tr(c),r2(v)])), p = S.plan || {};
+  return {
+    today:now, currency:S.cur, day_of_month:+now.slice(8,10), days_in_month:daysIn(m),
+    this_month:{income:cur.inc, spent:cur.exp, debt_payments:cur.debt, saved:cur.goal, invested:cur.inv, available:cur.free, by_category:cats(cur)},
+    previous_months:[1,2,3].map(i => addM(m,-i)).map(k => [k, month(R,k)]).filter(([,x]) => x.inc || x.exp).map(([k,x]) => ({month:k, income:x.inc, spent:x.exp, by_category:cats(x)})),
+    monthly_limits:Object.fromEntries(Object.entries(S.budgets || {}).map(([c,v]) => [tr(c),v])), monthly_plan:{savings:p.ahorro || 0, investments:p.inversion || 0},
+    recurring:live(R,'fix').filter(x => !x.end).map(x => ({name:x.n, type:x.t === 'ingreso' ? 'income' : 'expense', amount:fixAmt(R,x), repeats:(CADA.find(c => c[0] === x.cada) || CADA[0])[1]})),
+    debts:live(R,'debt').map(d => ({name:d.n, owed:Math.max(0,debtLeft(R,d)), monthly_payment:d.cuota || 0, due_day:d.dia || null, annual_interest_percent:d.tasa || null, credit_card:!!d.card})),
+    savings:live(R,'goal').map(g => ({name:g.n, saved:goalHas(R,g), target:g.meta || null, by:g.fin || null})),
+    investments:live(R,'inv').map(i => ({name:i.n, value:invVal(R,i), put_in:invIn(R,i)})),
+    goals:targets(R,now).map(t => ({name:targetName(R,t.x), amount:t.x.a, left:t.left, status:{atras:'behind',bien:'on track',adelante:'ahead',lograda:'reached',proxima:'not started',cierre:'ending soon',terminada:'ended'}[t.s] || t.s}))
+  };
 }
