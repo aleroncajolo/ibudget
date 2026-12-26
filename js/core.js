@@ -5,7 +5,8 @@
 //            o = monto original en la segunda moneda, tasa usada y de dónde salió (oficial|paralelo|mano); a ya va convertido y no cambia
 //   k:'paso' dinero que se compensa: no es ingreso ni gasto, pero sí mueve lo disponible {t:'paso', c: una de PASO, a, d, f, o?}
 //            s = nombre en la foto; sp:{a,i} = parte i de un monto partido en dos (a = monto entero)
-//   k:'debt' deuda              {n, total, cuota, dia, tasa, f}
+//   k:'debt' deuda              {n, total, cuota, dia, tasa, f, card?:1 = tarjeta de crédito: sus compras son gastos (tx.card = id de la deuda) y
+//            la suben solas; pagarla la baja pero no se resta otra vez de lo disponible}
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
@@ -96,7 +97,10 @@ export function rateAt(l, f) {
 export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
 
 const byWhen = (a,b) => a.f === b.f ? (a.t||0) - (b.t||0) : a.f < b.f ? -1 : 1;
-export const debtLeft = (R, d) => r2(d.total + sum(moves(R,d.id), x => x.cargo ? x.a : -x.a));
+// Pagos y cargos de una deuda; en una tarjeta, también los gastos hechos con ella desde que se anotó
+export const debtMoves = (R, d) => !d.card ? moves(R,d.id) : [...moves(R,d.id), ...live(R,'tx').filter(x => x.card === d.id && x.t === 'gasto' && x.f >= d.f).map(x => ({...x, cargo:1, tx:1, t:x.u || 0}))].sort((a,b) => a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
+export const cards = R => live(R,'debt').filter(d => d.card);
+export const debtLeft = (R, d) => r2(d.total + sum(debtMoves(R,d), x => x.cargo ? x.a : -x.a));
 export const goalHas = (R, g) => r2((g.base||0) + sum(moves(R,g.id), x => x.a));
 export const invIn = (R, i) => r2((i.base||0) + sum(moves(R,i.id), x => x.a));
 // Historia de una inversión: cada valor anotado manda desde ese día; los aportes posteriores se le suman.
@@ -120,14 +124,14 @@ export function events(R, only = '') {
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
     add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Ahorro creado' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
     if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? 'Valor con foto' : 'Valor a mano' : x.a < 0 ? 'Retiro' : 'Aporte', x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
-    for (const x of moves(R,o.id)) add(s, x, o.n, s === 'debt' ? (x.cargo ? 'Compra nueva' : 'Pago') : x.a < 0 ? 'Dinero sacado' : 'Dinero apartado', s === 'debt' && !x.cargo ? -x.a : x.a);
+    for (const x of s === 'debt' && only ? debtMoves(R,o) : moves(R,o.id)) add(s, x, x.tx ? `${x.d} · ${o.n}` : o.n, s === 'debt' ? (x.cargo ? 'Compra nueva' : 'Pago') : x.a < 0 ? 'Dinero sacado' : 'Dinero apartado', s === 'debt' && !x.cargo ? -x.a : x.a);
   }
   return out.sort((a,b) => a.f === b.f ? b.t - a.t : a.f < b.f ? 1 : -1);
 }
 
 // Mes a mes: con cuánto empezó, cuánto se pagó y cuánto pasa al siguiente.
 export function debtMonths(R, d, now = ymd()) {
-  const mv = moves(R, d.id);
+  const mv = debtMoves(R, d);
   let m = ym(mv.length && mv[0].f < d.f ? mv[0].f : d.f), start = d.total;
   const rows = [], end = ym(now);
   for (let i = 0; m <= end && i < 600; i++, m = addM(m,1)) {
@@ -156,7 +160,7 @@ export function byCur(R, m) {
   const c2 = settings(R).cur2, z = () => ({inc:0,exp:0,put:0,back:0}), o = {a:z(), b:z(), bA:z(), any:false};
   const add = (k, x) => { const w = x.o && x.o.c === c2; if (w) { o.any = true; o.b[k] = r2(o.b[k] + (x.a < 0 ? -x.o.a : x.o.a)); o.bA[k] = r2(o.bA[k] + x.a); } else o.a[k] = r2(o.a[k] + x.a); };
   for (const x of live(R,'tx')) if (ym(x.f) === m) add(x.t === 'ingreso' ? 'inc' : 'exp', x);
-  for (const x of live(R,'move')) if (ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del) add('put', x);
+  for (const x of live(R,'move')) if (ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del && !R[x.ref].card) add('put', x);
   for (const x of live(R,'paso')) if (ym(x.f) === m && PASO[x.c]) add('back', PASO[x.c] < 0 ? {...x, a:-x.a} : x);
   for (const k of ['a','b','bA']) o[k].left = r2(o[k].inc - o[k].exp - o[k].put + o[k].back); return o;
 }
@@ -168,7 +172,7 @@ export function onlyCur(R, m, k) {
 export const hasTwo = R => { const c = settings(R).cur2; return !!c && live(R,'tx').some(x => x.o?.c === c); };
 export function month(R, m) {
   const tx = live(R,'tx').filter(x => ym(x.f) === m), mv = live(R,'move').filter(x => ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del);
-  const of = k => sum(mv.filter(x => x.rk === k), x => x.a);
+  const of = k => sum(mv.filter(x => x.rk === k && !R[x.ref].card), x => x.a);
   const o = {tx, inc: sum(tx.filter(x => x.t === 'ingreso'), x => x.a), exp: sum(tx.filter(x => x.t === 'gasto'), x => x.a), debt: of('debt'), goal: of('goal'), inv: of('inv')};
   o.paso = live(R,'paso').filter(x => ym(x.f) === m); o.back = sum(o.paso, pasoA);
   o.free = r2(o.inc - o.exp - o.debt - o.goal - o.inv + o.back);
@@ -278,7 +282,7 @@ export function targetPlan(R, now = ymd()) {
   const S = settings(R), $ = n => money(n,S.cur), l = targets(R,now), on = l.filter(t => t.quota > 0), cur = month(R,ym(now)), out = [];
   const T = Object.fromEntries(['goal','inv','debt'].map(k => { const w = on.filter(t => t.x.tipo === k); return [k,{quota:askOf(w,'quota'), need:askOf(w,'need'), n:w.length}]; }));
   const need = r2(T.goal.need + T.inv.need + T.debt.need), quota = r2(T.goal.quota + T.inv.quota + T.debt.quota);
-  const cuotas = sum(live(R,'debt'), d => debtDue(R,d,now).need), fijos = sum(fixDue(R,now).filter(e => e.x.t === 'gasto' && ym(e.f) === ym(now)), e => fixAmt(R,e.x));
+  const cuotas = sum(live(R,'debt').filter(d => !d.card), d => debtDue(R,d,now).need), fijos = sum(fixDue(R,now).filter(e => e.x.t === 'gasto' && ym(e.f) === ym(now)), e => fixAmt(R,e.x));
   const free = r2(cur.free - Math.max(0, cuotas - T.debt.need) - fijos), usual = usualRoom(R,now,T.debt.quota > 0);
   const short = r2(Math.max(0, need && cur.inc ? need - free : 0, usual === null ? 0 : quota - Math.max(0,usual)));
   // Tono: señalar y sugerir, nunca regañar. id sirve para ocultar esa sugerencia por este mes.
@@ -454,7 +458,7 @@ export function dupForm(R, kind, x, {ref, s, t} = {}) {
 // ---------- plan del mes: repartir lo que entra ----------
 export function plan(R, m, now = ymd()) {
   const S = settings(R), x = month(R, m), P = S.plan || {}, isCur = m === ym(now);
-  const cuotas = isCur ? sum(live(R,'debt').filter(d => d.cuota), d => { const u = debtDue(R,d,now); return u.s === 'proxima' ? 0 : Math.min(d.cuota, Math.max(0,u.left) + (u.paid||0)); }) : 0;
+  const cuotas = isCur ? sum(live(R,'debt').filter(d => d.cuota && !d.card), d => { const u = debtDue(R,d,now); return u.s === 'proxima' ? 0 : Math.min(d.cuota, Math.max(0,u.left) + (u.paid||0)); }) : 0;
   const o = {inc:x.inc, debt:Math.max(cuotas, x.debt), ahorro:P.ahorro||0, inversion:P.inversion||0, cats:S.budgets||{}, used:x};
   o.set = !!(o.ahorro || o.inversion || Object.keys(o.cats).length);
   o.total = r2(o.debt + o.ahorro + o.inversion + sum(Object.values(o.cats), v => v)); o.rest = r2(o.inc - o.total);
@@ -476,6 +480,14 @@ export function suggest(R, m, now = ymd()) {
   return {cats, ahorro:down(Math.min(inc*.2, free - sum(Object.values(cats), v => v))), months:h.length, trimmed:k < 1};
 }
 
+// ---------- primeros pasos ----------
+// Guía para quien empieza. null cuando ya no hace falta: pasos hechos, ocultada, o ya usa la app.
+export function guide(R) {
+  const off = settings(R).guia || [], any = (...k) => k.some(k => live(R,k).length), tx = live(R,'tx');
+  if (off.includes('todo') || tx.length >= 15) return null;
+  const l = [{id:'ingreso', ok:tx.some(x => x.t === 'ingreso')}, {id:'gasto', ok:tx.some(x => x.t === 'gasto')}, {id:'fijo', opt:1, ok:any('fix')}, {id:'cuentas', opt:1, ok:any('debt','goal','inv','target')}].map(s => ({...s, ok:s.ok || off.includes(s.id)}));
+  const now = l.find(s => !s.ok); return now ? {l, now:now.id, n:l.indexOf(now) + 1} : null;
+}
 // ---------- recomendaciones ----------
 export function tips(R, now = ymd()) {
   const S = settings(R), $ = n => money(n, S.cur), m = ym(now), day = +now.slice(8,10), cur = month(R,m), prev = month(R,addM(m,-1)), out = [];

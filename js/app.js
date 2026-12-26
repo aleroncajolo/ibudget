@@ -96,29 +96,41 @@ function dueRow(d) {
 const tipRow = t => `<button type="button" class="row tipr" data-a="ir" data-v="${t.go}"><span class="ic ${t.w >= 85 ? 'hot' : ''}">${ico(t.i)}</span><span class="g"><b>${esc(t.h)}</b><small>${esc(t.p)}</small></span></button>`;
 
 // ---------- pantallas ----------
+// Primeros pasos: uno a la vez, el que toca lleva el botón
+const PASOS = {
+  ingreso: ['Pon tu ingreso','Tu sueldo o lo que te entró este mes. Con eso sabemos cuánto tienes disponible.', () => btn('nuevo',ico('plus')+'Poner mi ingreso','dark','data-t="ingreso"')],
+  gasto: ['Anota tu primer gasto','A mano o con la foto de una factura. Lo restamos de tu ingreso.', () => btn('nuevo',ico('plus')+'Agregar gasto','dark') + btn('foto',ico('cam')+'Subir foto')],
+  fijo: ['Agrega lo que se repite','Alquiler, sueldo, suscripciones. Cuando toque, te lo proponemos y tú confirmas.', () => btn('fijo',ico('plus')+'Agregar un fijo','dark')],
+  cuentas: ['Suma tus deudas, ahorros o metas','Así te decimos cuánto apartar cada mes.', () => btn('deuda','Una deuda') + btn('meta','Un ahorro') + btn('objetivo','Una meta')]
+};
+function guideCard(g) {
+  return `<section class="card full guide"><div class="hd"><h2>Primeros pasos</h2><small class="mute">${g.n} de ${g.l.length}</small></div><ol>${g.l.map((s,i) => { const [h,t,b] = PASOS[s.id], on = s.id === g.now; return `<li class="${s.ok ? 'ok' : on ? 'on' : ''}" ${on ? 'aria-current="step"' : ''}><i>${s.ok ? ico('check') : i+1}</i><div><b>${h}</b>${s.opt && !s.ok ? '<small>Opcional</small>' : ''}${on ? `<p>${t}</p><div class="acts">${b()}${s.opt ? btn('guiapaso','Saltar','link',`data-n="${s.id}"`) : ''}</div>` : ''}</div></li>`; }).join('')}</ol>${btn('guiapaso','Ocultar la guía','link full','data-n="todo"')}</section>`;
+}
 const V = {
   inicio() {
     const m = C.month(R,cur), now = C.ymd(), isCur = C.ym(now) === cur, dl = C.live(R,'debt'), due = dl.filter(d => C.debtDue(R,d).need > 0);
-    const pl = C.plan(R,cur), fx = isCur ? C.fixDue(R) : [], fxOut = C.sum(fx.filter(e => e.x.t === 'gasto' && C.ym(e.f) === cur), e => C.fixAmt(R,e.x)), need = isCur ? C.r2(C.sum(due, d => C.debtDue(R,d).need) + pl.pend + fxOut) : 0, wl = [due.length && 'cuotas', pl.pend && 'ahorro', fxOut && 'gastos fijos'].filter(Boolean), what = wl.length > 1 ? wl.slice(0,-1).join(', ') + ' y ' + wl.at(-1) : wl[0], day = +now.slice(8,10), dm = C.daysIn(cur), left = dm - day + 1, per = C.r2((m.free - need)/left);
+    const pl = C.plan(R,cur), fx = isCur ? C.fixDue(R) : [], fxOut = C.sum(fx.filter(e => e.x.t === 'gasto' && C.ym(e.f) === cur), e => C.fixAmt(R,e.x)), need = isCur ? C.r2(C.sum(due.filter(d => !d.card), d => C.debtDue(R,d).need) + pl.pend + fxOut) : 0, wl = [due.some(d => !d.card) && 'cuotas', pl.pend && 'ahorro', fxOut && 'gastos fijos'].filter(Boolean), what = wl.length > 1 ? wl.slice(0,-1).join(', ') + ' y ' + wl.at(-1) : wl[0], day = +now.slice(8,10), dm = C.daysIn(cur), left = dm - day + 1, per = C.r2((m.free - need)/left);
     const owe = C.sum(dl, d => Math.max(0,C.debtLeft(R,d))), sv = C.sum(C.live(R,'goal'), g => C.goalHas(R,g)), iv = C.sum(C.live(R,'inv'), i => C.invVal(R,i));
     const ts = isCur ? C.tips(R).slice(0,3) : [], last = rows(m).sort(byDate).slice(0,5), nm = S().name;
     const lines = [['+','Ingresos',m.inc],['−','Gastos',m.exp],['−','Pagos de deudas',m.debt],['−','Ahorro',m.goal],['−','Inversión',m.inv], ...(m.back ? [[m.back < 0 ? '−' : '+','Devuelto y pagado por otros',Math.abs(m.back)]] : [])];
+    const g = isCur && !demo ? C.guide(R) : null, first = g?.now === 'ingreso', has = x => !g || x; // al empezar solo se muestra lo que ya tiene algo
     return `${head(nm ? `Hola, ${esc(nm)}` : 'Tu resumen', monthNav())}
     <section class="hero"><p>${isCur ? 'Disponible este mes' : `Lo que quedó en ${C.mName(cur)}`}</p><div class="big">${M(m.free)}</div>
-      <p class="sub">${!m.inc ? 'Agrega tu ingreso del mes para completar esta cuenta.' : !isCur ? `De ${M(m.inc)} que entraron.` : m.free < 0 ? 'Este mes está saliendo más de lo que entra.' : need > m.free ? `Ojo: faltan ${M(need)} para ${what} y no alcanza.` : `Puedes gastar ${M(per)} al día${need ? `, ya apartando ${M(need)} para ${what}` : ''}.`}</p>
+      <p class="sub">${first ? 'Empieza por tu ingreso, aquí abajo.' : !m.inc ? 'Agrega tu ingreso del mes para completar esta cuenta.' : !isCur ? `De ${M(m.inc)} que entraron.` : m.free < 0 ? 'Este mes está saliendo más de lo que entra.' : need > m.free ? `Ojo: faltan ${M(need)} para ${what} y no alcanza.` : `Puedes gastar ${M(per)} al día${need ? `, ya apartando ${M(need)} para ${what}` : ''}.`}</p>
       ${isCur ? `<div class="hbar"><span>Día ${day} de ${dm}</span><span>${left === 1 ? 'Último día del mes' : `Quedan ${left - 1} días`}</span>${bar(day,dm)}</div>` : ''}
-      <div class="quick">${m.inc ? btn('nuevo',ico('plus')+'Agregar','lime') : btn('nuevo',ico('plus')+'Poner mi ingreso','lime','data-t="ingreso"')}${btn('foto',ico('cam')+'Subir foto','glass')}</div></section>
+      ${g ? '' : `<div class="quick">${m.inc ? btn('nuevo',ico('plus')+'Agregar','lime') : btn('nuevo',ico('plus')+'Poner mi ingreso','lime','data-t="ingreso"')}${btn('foto',ico('cam')+'Subir foto','glass')}</div>`}</section>
+    ${g ? guideCard(g) : ''}
     <section class="tiles">${[['deudas','debt','Debes hoy',owe],['ahorros','goal','Ahorrado',sv],['inversiones','inv','Invertido',iv]].map(([v,i,n,x]) => `<button type="button" class="card tile" data-a="ir" data-v="${v}"><span class="ic">${ico(i)}</span><small>${n}</small><b>${M(x,1)}</b></button>`).join('')}</section>
     ${fixCard(fx)}
     ${isCur ? goalsCard() : ''}
     ${curCard()}
-    ${ts.length ? `<section class="card half"><h2>Para tener en cuenta</h2>${ts.map(tipRow).join('')}</section>` : ''}
-    <section class="card sums"><details class="calc" ${sumOpen || innerWidth > 760 ? 'open' : ''}><summary><h2>Cómo sale este número</h2>${ico('right')}</summary>${lines.map(([s,n,v]) => `<div class="ln"><span><em>${s}</em>${n}</span><b>${M(v)}</b></div>`).join('')}<div class="ln tot"><span><em>=</em>Disponible</span><b>${M(m.free)}</b></div></details></section>
-    <section class="card half"><h2>A dónde va tu dinero</h2><div id="dona">${donut(m)}</div></section>
+    ${ts.length && !g ? `<section class="card half"><h2>Para tener en cuenta</h2>${ts.map(tipRow).join('')}</section>` : ''}
+    ${has(m.inc || m.exp) ? `<section class="card sums"><details class="calc" ${sumOpen || innerWidth > 760 ? 'open' : ''}><summary><h2>Cómo sale este número</h2>${ico('right')}</summary>${lines.map(([s,n,v]) => `<div class="ln"><span><em>${s}</em>${n}</span><b>${M(v)}</b></div>`).join('')}<div class="ln tot"><span><em>=</em>Disponible</span><b>${M(m.free)}</b></div></details></section>` : ''}
+    ${has(m.exp) ? `<section class="card half"><h2>A dónde va tu dinero</h2><div id="dona">${donut(m)}</div></section>` : ''}
     ${isCur && due.length ? `<section class="card half"><h2>Cuotas por pagar</h2>${due.map(dueRow).join('')}</section>` : ''}
-    <section class="card half"><h2>Gasto por día</h2><div id="dias">${daily(m)}</div></section>
-    ${driveCard()}<section class="card half"><div class="hd"><h2>En qué gastaste</h2>${btn('ano','Ver el año','link')}</div>${catBars(m,5)}</section>
-    <section class="card half"><div class="hd"><h2>Últimos movimientos</h2>${btn('historial','Historial','link')}</div>${last.map(x => txRow(x)).join('') || empty('list','Nada por aquí todavía','Agrega un gasto a mano o sube la foto de una factura.',btn('nuevo','Agregar el primero','dark'))}</section>`;
+    ${has(m.exp) ? `<section class="card half"><h2>Gasto por día</h2><div id="dias">${daily(m)}</div></section>` : ''}
+    ${driveCard()}${has(m.exp) ? `<section class="card half"><div class="hd"><h2>En qué gastaste</h2>${btn('ano','Ver el año','link')}</div>${catBars(m,5)}</section>` : ''}
+    ${has(last.length) ? `<section class="card half"><div class="hd"><h2>Últimos movimientos</h2>${btn('historial','Historial','link')}</div>${last.map(x => txRow(x)).join('') || empty('list','Nada por aquí todavía','Agrega un gasto a mano o sube la foto de una factura.',btn('nuevo','Agregar el primero','dark'))}</section>` : ''}`;
   },
   plan() {
     const p = C.plan(R,cur), m = p.used, inc = m.tx.filter(x => x.t === 'ingreso').sort(byDate), before = C.month(R,C.addM(cur,-1)).tx.filter(x => x.t === 'ingreso'), mn = C.mName(cur);
@@ -273,8 +285,8 @@ function txList(m) {
 const signed = e => `${e.plain ? '' : e.a < 0 ? '−' : '+'}${M(Math.abs(e.a))}`;
 const diff = d => d ? `<small class="${d < 0 ? 'bad' : 'good'}">${d < 0 ? '−' : '+'}${M(Math.abs(d))}</small>` : '';
 function hist(o) {
-  const l = C.events(R,o.k).filter(e => e.id === o.id || R[e.id].ref === o.id);
-  return `<details class="hist" data-id="${esc(o.id)}" ${openHist.has(o.id) ? 'open' : ''}><summary>Historial (${l.length})</summary>${l.map(e => `<div class="ln"><span>${esc(e.p)}<small>${C.dName(e.f)} ${e.f.slice(0,4)}</small></span><span><span class="hv"><b>${signed(e)}</b>${diff(e.d)}</span>${e.id === o.id ? '<i class="del"></i>' : `<button type="button" class="del" data-a="borrarmov" data-id="${esc(e.id)}" aria-label="Borrar este registro">${ico('x')}</button>`}</span></div>`).join('')}</details>`;
+  const l = C.events(R,o.k).filter(e => e.id === o.id || R[e.id].ref === o.id || o.card && R[e.id].card === o.id);
+  return `<details class="hist" data-id="${esc(o.id)}" ${openHist.has(o.id) ? 'open' : ''}><summary>Historial (${l.length})</summary>${l.map(e => `<div class="ln"><span>${esc(e.p)}<small>${C.dName(e.f)} ${e.f.slice(0,4)}</small></span><span><span class="hv"><b>${signed(e)}</b>${diff(e.d)}</span>${e.id === o.id || R[e.id].k === 'tx' ? '<i class="del"></i>' : `<button type="button" class="del" data-a="borrarmov" data-id="${esc(e.id)}" aria-label="Borrar este registro">${ico('x')}</button>`}</span></div>`).join('')}</details>`;
 }
 const openHist = new Set();
 // Cómo ha cambiado el valor: un punto por día con cambios
@@ -307,10 +319,10 @@ function fixSheet(x, p, from) {
   ${st.cur2 ? curSeg('t',st.cur2,two ? st.cur2 : x?.mix ? 'mix' : st.cur,true) + `<p class="mute" id="fx-mix" ${x?.mix ? '' : 'hidden'}>Escribe el total en ${esc(curN(st.cur))}. Al confirmarlo anotas cuánto fue en cada moneda.</p>` : ''}<div class="money">${N('t-a', x ? x.a : p ? p.a : from ? (from.o ? from.o.a : from.a) : '', 'aria-label="Monto"')}<span id="t-u">${esc(curN(st.cur2 && two ? st.cur2 : st.cur))}</span></div>
   ${F('t-d',draft.t === 'ingreso' ? '¿De dónde viene?' : '¿En qué?',I('t-d',x?.n || p?.n || from?.d,'maxlength="60" autocomplete="off" placeholder="Alquiler, Netflix, seguro"'))}
   <div class="two">${F('x-c','Se repite',cadaSel('x-c',x?.cada || '1'))}${F('x-n','Próxima fecha',I('x-n',next,'type="date"'))}</div>
-  <div class="f"><span class="lb">Categoría</span><div class="chips">${chips(draft.t,draft.c)}</div></div>${past.length ? `<details><summary>Historial (${past.length})</summary>${past.map(t => txRow(t)).join('')}</details>` : ''}${foot('Guardar',x?.end ? x.id : '')}`, () => {
+  ${cardSel('t-k', x ? x.card : from?.card, draft.t)}<div class="f"><span class="lb">Categoría</span><div class="chips">${chips(draft.t,draft.c)}</div></div>${past.length ? `<details><summary>Historial (${past.length})</summary>${past.map(t => txRow(t)).join('')}</details>` : ''}${foot('Guardar',x?.end ? x.id : '')}`, () => {
     const a = amount('t-a'), n = val('t-d'), f = val('x-n'), cada = val('x-c'); if (!a) return fail('Escribe un monto mayor que cero.'); if (!n) return fail('Ponle un nombre.'); if (!f) return fail('Elige la próxima fecha.');
     const is2 = !!st.cur2 && val('t-m') === st.cur2;
-    const it = {id:C.uid(), k:'fix', ...x, t:draft.t, n, a:C.r2(a), c:draft.c || C.guess(n,R,draft.t), cada}; delete it.two; delete it.mix; if (is2) it.two = 1; else if (val('t-m') === 'mix') it.mix = 1;
+    const it = {id:C.uid(), k:'fix', ...x, t:draft.t, n, a:C.r2(a), c:draft.c || C.guess(n,R,draft.t), cada}; delete it.two; delete it.mix; delete it.card; if (it.t === 'gasto' && val('t-k')) it.card = val('t-k'); if (is2) it.two = 1; else if (val('t-m') === 'mix') it.mix = 1;
     if (!x || f !== next || cada !== x.cada) { it.f = f; it.dia = +f.slice(8,10); }
     if (is2) ensureRate().then(() => { if (!sheet.open) render(); });
     save(it); done(f <= C.ymd() ? 'Guardado. Confírmalo en Inicio.' : `Guardado. Te lo proponemos el ${C.dName(f)}`);
@@ -320,7 +332,7 @@ function fixSheet(x, p, from) {
 const cadaSel = (id, v, none) => `<select id="${id}">${none ? `<option value="">${none}</option>` : ''}${C.CADA.map(([k,t]) => `<option value="${k}" ${String(v) === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
 // Convierte una fecha pendiente en movimiento. null si falta la tasa.
 function fixTx(x, f, raw = x.a, day = f) {
-  const now = C.ymd(), it = {id:`${x.id}:${f}`, k:'tx', t:x.t, d:x.n, c:x.c, f:day > now ? now : day}; return setAmt(it, raw, !!x.two) ? it : null;
+  const now = C.ymd(), it = {id:`${x.id}:${f}`, k:'tx', t:x.t, d:x.n, c:x.c, f:day > now ? now : day}; if (x.card) it.card = x.card; return setAmt(it, raw, !!x.two) ? it : null;
 }
 const reopen = l => () => { save(...l.map(it => ({...it, del:1, open:1}))); render(); };
 async function fixOk(list) {
@@ -334,7 +346,7 @@ function fixAsk(x, f) {
   const now = C.ymd(), k = `data-id="${esc(x.id)}" data-f="${f}"`;
   open(esc(x.n), `<p class="mute">${cadaT(x.cada)} · ${f > now ? 'toca' : 'tocaba'} el ${C.dName(f)}${f > now ? '. Si ya pasó, puedes confirmarlo desde ahora.' : ''}</p>${moneyIn('y',x.mix ? '' : x.a,null,{two:!!x.two, mix:1, k:x.mix ? 'mix' : '', preset:1})}${x.mix ? `<p class="mute">Lo habitual: ${M(x.a)} en total.</p>` : ''}${F('y-f','Fecha',I('y-f',f > now ? now : f,`type="date" max="${now}"`))}<label class="ck"><input type="checkbox" id="y-s"><span>Usar siempre este monto y moneda</span></label>${foot('Confirmar')}${fixStop(x,f)}<div class="acts">${['semana','quincena'].includes(x.cada) ? btn('fijono','Saltar solo esta vez','',k) : ''}${btn('fijo','Editar fijo','link',`data-id="${esc(x.id)}"`)}</div>`, () => {
     const a = amount('y-a'); if (!a) return fail('Escribe un monto mayor que cero.'); if (!val('y-f')) return fail('Elige una fecha.');
-    const it = {id:`${x.id}:${f}`, k:'tx', t:x.t, d:x.n, c:x.c, f:val('y-f')}; if (!putMoney(it,a,1)) return false;
+    const it = {id:`${x.id}:${f}`, k:'tx', t:x.t, d:x.n, c:x.c, f:val('y-f')}; if (x.card) it.card = x.card; if (!putMoney(it,a,1)) return false;
     const l = RX.extra ? [it,RX.extra] : [it], y = {...x, a:RX.extra ? C.r2(it.a + RX.extra.a) : C.r2(a)}; delete y.two; delete y.mix; if (RX.extra) y.mix = 1; else if (isTwo()) y.two = 1;
     save(...l, ...(sheet.querySelector('#y-s').checked ? [y] : [])); done(); toast(`${x.n}: confirmado`, reopen(l));
   });
@@ -402,6 +414,9 @@ function topCats(sel) {
 }
 const chips = (t, sel) => (t === 'paso' ? Object.keys(C.PASO) : t === 'ingreso' ? C.INCATS : moreCats ? Object.keys(C.CATS) : topCats(sel)).map(c => `<button type="button" class="chip" data-a="cat" data-c="${c}" aria-pressed="${c === sel}">${t !== 'gasto' ? '' : ico(c)}${c}</button>`).join('') + (t !== 'gasto' || moreCats ? '' : '<button type="button" class="chip more" data-a="mascats">Ver todas</button>');
 let draft = {};
+// Con tarjetas anotadas, cada gasto dice con qué se pagó; la última elección queda puesta
+const cardSel = (id, v, t = 'gasto', l = 'Pagado con') => { const c = C.cards(R); return c.length ? `<div class="f" id="${id}-f" ${t === 'gasto' ? '' : 'style="display:none"'}><label for="${id}">${l}</label><select id="${id}"><option value="">Cuenta o efectivo</option>${c.map(d => `<option value="${esc(d.id)}" ${d.id === v ? 'selected' : ''}>${esc(d.n)}</option>`).join('')}</select></div>` : ''; };
+const lastCard = () => C.live(R,'tx').filter(x => x.t === 'gasto').sort((a,b) => b.u - a.u)[0]?.card || '';
 const QN = {gasto:'¿En qué?', ingreso:'¿De dónde viene?', paso:'¿Con quién o por qué?'};
 function txSheet(x, t0) {
   moreCats = false; draft = x ? {...x, picked:true} : {t:t0 || 'gasto', c:'', f:cur === C.ym(C.ymd()) ? C.ymd() : `${cur}-${C.daysIn(cur)}`};
@@ -410,14 +425,14 @@ function txSheet(x, t0) {
   ${moneyIn('t', x ? (x.o ? x.o.a : x.a) : '', x?.o && {...x.o, id:x.id}, {two:x ? !!x.o : lastTwo(), mix:!x})}
   ${F('t-d',QN[draft.t],I('t-d',x?.d,'maxlength="60" autocomplete="off"'))}
   <div class="f"><span class="lb" id="t-l">${draft.t === 'paso' ? '¿Qué pasó?' : 'Categoría'}</span><div class="chips">${chips(draft.t,draft.c)}</div></div>
-  ${F('t-f','Fecha',I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.k === 'paso' || x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r','¿Se repite?',cadaSel('t-r','','No, solo esta vez'))}${foot('Guardar',x?.id)}`, () => {
+  ${cardSel('t-k', x ? x.card : lastCard(), draft.t)}${F('t-f','Fecha',I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.k === 'paso' || x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r','¿Se repite?',cadaSel('t-r','','No, solo esta vez'))}${foot('Guardar',x?.id)}`, () => {
     const raw = amount('t-a'); if (!raw) return fail('Escribe un monto mayor que cero.');
     if (!val('t-f')) return fail('Elige una fecha.');
     const ps = draft.t === 'paso'; if (ps && !draft.c) return fail('Elige qué pasó.');
     const c = draft.c || C.guess(val('t-d'),R,draft.t), it = {id:x?.id || C.uid(), k:ps ? 'paso' : 'tx', t:draft.t, d:val('t-d') || c, c, f:val('t-f')};
-    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s; if (x?.sp) it.sp = x.sp;
+    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s; if (x?.sp) it.sp = x.sp; if (it.t === 'gasto' && val('t-k')) it.card = val('t-k');
     if (!putMoney(it, raw, !x)) return false;
-    const cada = ps ? '' : val('t-r'), fx = cada && {id:C.uid(), k:'fix', t:it.t, n:it.d, a:mix ? C.r2(it.a + RX.extra.a) : C.r2(raw), c, cada, dia:+it.f.slice(8,10), f:C.nextDate(it.f,cada), ...(two ? {two:1} : mix ? {mix:1} : {})};
+    const cada = ps ? '' : val('t-r'), fx = cada && {id:C.uid(), k:'fix', t:it.t, n:it.d, a:mix ? C.r2(it.a + RX.extra.a) : C.r2(raw), c, cada, dia:+it.f.slice(8,10), f:C.nextDate(it.f,cada), ...(two ? {two:1} : mix ? {mix:1} : {}), ...(it.card ? {card:it.card} : {})};
     save(it, ...(RX.extra ? [RX.extra] : []), ...(fx ? [fx] : [])); if (C.ym(it.f) !== cur && !x) cur = C.ym(it.f); done(fx ? `Guardado. El próximo te lo proponemos el ${C.dName(fx.f)}` : 'Guardado');
   });
   paintRate();
@@ -441,6 +456,7 @@ async function review(l, note = '', many) {
   if (l.some(x => x.two)) await ensureRate();
   const seen = new Set(); C.findDups(R,l).forEach((d,i) => {
     const x = l[i], k = [x.t,x.a,x.f,C.norm(x.d)].join('|'); x.dup = d;
+    if (x.photo && !x.to && x.clase === 'pago_tarjeta' && C.cards(R).length === 1) { x.to = x.t === 'gasto' ? 'move|' + C.cards(R)[0].id : 'paso|Entre mis cuentas'; x.sure = true; } // desde el banco baja la deuda; desde la tarjeta es el mismo pago
     if (x.photo && !x.to) { // transferencias: usa lo que ya respondió para ese nombre, o pregunta
       const p = x.clase ? ['persona','cuenta_propia'].includes(x.clase) : C.looksPerson(x) || x.t === 'ingreso' && !/sueldo|salario|nomina|quincena|venta/i.test(x.d), kn = (p || x.clase === 'pago_tarjeta' || x.clase === 'devolucion') && C.known(R,x);
       if (kn) { x.to = kn; x.sure = true; } else if (x.clase === 'devolucion') { if (x.t === 'ingreso') { x.back = 1; x.sure = true; } } else if (x.clase === 'pago_tarjeta' && !C.live(R,'debt').length) { x.to = 'paso|Entre mis cuentas'; x.sure = true; } else if (p || x.clase === 'pago_tarjeta') { x.who = 1; x.sure = false; }
@@ -513,7 +529,8 @@ function list(l, note = '', force) {
   if (out === rev.length && !force) { qs = {l, note}; return open('Ya estaba registrado', `<div class="empty">${ico('check')}<h3>${out > 1 ? `Los ${out} movimientos de la foto ya estaban` : 'Este movimiento ya estaba'}</h3><p>No guardé nada para que no salga dos veces.</p><div class="acts">${btn('cerrar','Entendido','dark')}${btn('dupver','Revisar')}</div></div>`); }
   if (out) note += `<p class="okn">${ico('check')}<span>${out > 1 ? `${out} ya estaban registrados y no se guardarán otra vez.` : '1 ya estaba registrado y no se guardará otra vez.'}</span></p>`;
   if (rev.some(x => x.two)) note += `<p class="mute">Los montos en ${esc(curN(st.cur2))} se pasan a ${st.cur} con la tasa ${st.src === 'mano' || !autoRate() ? 'que escribiste' : SRC[st.src]} de cada fecha.</p>`;
-  open('Revisa antes de guardar', `${note}<div id="rev">${rev.map((x,i) => `<fieldset><label class="ck"><input type="checkbox" id="r${i}-on" ${x.on ? 'checked' : ''}><span>${x.on ? 'Incluir' : `${esc(x.d)} · ${esc(C.money(x.a, x.two ? st.cur2 : st.cur))}`}</span></label>${x.dup ? `<small class="tag warn">Ya registrado: ${esc(x.dup.label)}, ${C.dName(x.dup.f)}</small>` : x.twice ? '<small class="tag warn">Sale dos veces en lo que subiste</small>' : ''}${x.sure === false && x.on ? '<small class="tag warn">Revisa la categoría</small>' : ''}${x.odd ? `<small class="tag warn">Está en ${esc(x.odd)}: revisa el monto</small>` : ''}
+  const cs = C.cards(R), stm = cs.length === 1 && rev.some(x => x.clase === 'pago_tarjeta' && x.t === 'ingreso') ? cs[0].id : ''; // la foto es del estado de esa tarjeta
+  open('Revisa antes de guardar', `${note}${rev.some(x => x.on && x.t === 'gasto' && !x.to) ? cardSel('r-k', stm, 'gasto', 'Estas compras se pagaron con') : ''}<div id="rev">${rev.map((x,i) => `<fieldset><label class="ck"><input type="checkbox" id="r${i}-on" ${x.on ? 'checked' : ''}><span>${x.on ? 'Incluir' : `${esc(x.d)} · ${esc(C.money(x.a, x.two ? st.cur2 : st.cur))}`}</span></label>${x.dup ? `<small class="tag warn">Ya registrado: ${esc(x.dup.label)}, ${C.dName(x.dup.f)}</small>` : x.twice ? '<small class="tag warn">Sale dos veces en lo que subiste</small>' : ''}${x.sure === false && x.on ? '<small class="tag warn">Revisa la categoría</small>' : ''}${x.odd ? `<small class="tag warn">Está en ${esc(x.odd)}: revisa el monto</small>` : ''}
     <div class="two">${I(`r${i}-d`,x.d,'aria-label="Descripción" maxlength="60"')}${N(`r${i}-a`,x.a,'aria-label="Monto"')}</div>
     <div class="three"><select id="r${i}-c" aria-label="Categoría">${[['Gasto',Object.keys(C.CATS).map(c => ['gasto|'+c,c])],['Ingreso',C.INCATS.map(c => ['ingreso|'+c,c])],['Se compensa',Object.keys(C.PASO).map(c => ['paso|'+c,c])],['Lo pasé a',ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === (x.to || `${x.t}|${x.c}`) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>${I(`r${i}-f`,x.f,`type="date" aria-label="Fecha" max="${C.ymd()}"`)}${st.cur2 ? `<select id="r${i}-m" aria-label="Moneda"><option value="${st.cur}">${curN(st.cur)}</option><option value="${st.cur2}" ${x.two ? 'selected' : ''}>${curN(st.cur2)}</option></select>` : ''}</div></fieldset>`).join('')}</div>${foot('Guardar')}`, () => {
     const items = [];
@@ -522,6 +539,7 @@ function list(l, note = '', force) {
       const a = amount(`r${i}-a`), [t,c] = val(`r${i}-c`).split('|'); if (!a || !val(`r${i}-f`)) return fail(`Revisa el monto y la fecha de “${val(`r${i}-d`)}”.`);
       const mv = t === 'move' && R[c], it = {id:C.uid(), k:mv ? 'move' : t === 'paso' ? 'paso' : 'tx', t, d:val(`r${i}-d`) || c, c, f:val(`r${i}-f`)}; if (rev[i].sp && Math.abs(a - rev[i].a) < .01) it.sp = rev[i].two ? {...rev[i].sp, o:rev[i].sp.a} : rev[i].sp; if (rev[i].d && C.norm(rev[i].d) !== C.norm(it.d)) it.s = rev[i].d; // nombre de la foto, para reconocerlo si vuelve a salir
       if (!setAmt(it, a, !!st.cur2 && val(`r${i}-m`) === st.cur2)) return fail(`No encontré la tasa del ${C.dName(it.f)}. Escríbela en Ajustes, en “Tasa a mano”.`);
+      if (it.k === 'tx' && t === 'gasto' && val('r-k')) it.card = val('r-k');
       if (it.sp?.o) it.sp = {...it.sp, a:C.r2(it.sp.o / it.o.r)};
       if (mv) { Object.assign(it, {rk:mv.k, ref:mv.id, t:Date.now(), s:it.s || it.d}); delete it.d; delete it.c; if (rev[i].t === 'ingreso') it.a = -it.a; }
       items.push(it);
@@ -573,17 +591,18 @@ const formPhoto = (files, p) => reading(async say => {
 }, btn('fotoform','Probar otra foto','dark',`data-k="${p.kind}" data-id="${esc(p.ref)}" data-s="${esc(p.s)}"`) + manual(p));
 const way = (kind, t, small, ref = '', s = '') => `<div class="ways one">${btn('fotoform',ico('cam')+`<span>${t}<small>${small}</small></span>`,'',`data-k="${kind}" data-id="${esc(ref)}" data-s="${s}"`)}</div><div class="or">o a mano</div>`;
 function debtSheet(d, p) {
-  open(d ? 'Editar deuda' : 'Nueva deuda', `${p ? p.note : d ? '' : way('debt','Subir foto del estado de cuenta','Lee cuánto debes, la cuota y la fecha')}${F('d-n','¿A quién o qué le debes?',I('d-n',d?.n || p?.n,'maxlength="40" placeholder="Tarjeta, préstamo, mamá"'))}${F('d-t',d ? 'Cuánto debías al empezar' : 'Cuánto debes hoy',N('d-t',d?.total || p?.a))}<div class="two">${F('d-c','Cuota al mes',N('d-c',d?.cuota || p?.cuota || ''),'Opcional')}${F('d-d','Día de pago',I('d-d',d?.dia || p?.dia || '','inputmode="numeric" placeholder="15"'),'Opcional')}</div>${F('d-i','Interés al año (%)',N('d-i',d?.tasa || p?.tasa || ''),'Opcional. Sirve para saber cuál te sale más cara; no se suma solo al saldo.')}${foot('Guardar',d?.id)}`, () => {
+  open(d ? 'Editar deuda' : 'Nueva deuda', `${p ? p.note : d ? '' : way('debt','Subir foto del estado de cuenta','Lee cuánto debes, la cuota y la fecha')}${F('d-n','¿A quién o qué le debes?',I('d-n',d?.n || p?.n,'maxlength="40" placeholder="Tarjeta, préstamo, mamá"'))}${F('d-t',d ? 'Cuánto debías al empezar' : 'Cuánto debes hoy',N('d-t',d?.total || p?.a))}<div class="two">${F('d-c','Cuota al mes',N('d-c',d?.cuota || p?.cuota || ''),'Opcional')}${F('d-d','Día de pago',I('d-d',d?.dia || p?.dia || '','inputmode="numeric" placeholder="15"'),'Opcional')}</div>${`<label class="ck"><input type="checkbox" id="d-k" ${d?.card ? 'checked' : ''}><span>Es una tarjeta de crédito<small>Tus compras van en Gastos y suben esta deuda. Pagarla no se resta otra vez de lo disponible.</small></span></label>`}${F('d-i','Interés al año (%)',N('d-i',d?.tasa || p?.tasa || ''),'Opcional. Sirve para saber cuál te sale más cara; no se suma solo al saldo.')}${foot('Guardar',d?.id)}`, () => {
     const total = amount('d-t'), dia = val('d-d') ? parseInt(val('d-d')) : 0, cuota = amount('d-c',1), tasa = amount('d-i',1);
     if (!val('d-n')) return fail('Ponle un nombre.'); if (!total) return fail('Escribe cuánto debes.'); if (isNaN(cuota) || isNaN(tasa)) return fail('Revisa la cuota y el interés.'); if (dia !== 0 && !(dia >= 1 && dia <= 31)) return fail('El día va del 1 al 31.');
-    save({id:C.uid(), k:'debt', f:C.ymd(), ...d, n:val('d-n'), total:C.r2(total), cuota, dia, tasa}); done('Guardado');
+    const it = {id:C.uid(), k:'debt', f:C.ymd(), ...d, n:val('d-n'), total:C.r2(total), cuota, dia, tasa}; if ($('#d-k').checked) it.card = 1; else delete it.card;
+    save(it); done('Guardado');
   });
 }
 function moveSheet(ref, kind, p, amt) {
   const o = R[ref]; if (!o) return; const rk = o.k, s = rk === 'debt' ? C.debtDue(R,o) : null;
   const max = kind === 'pago' ? s.left : kind === '-1' ? (rk === 'goal' ? C.goalHas(R,o) : C.invVal(R,o)) : Infinity;
   const T = {pago:'Registrar pago',cargo:'Sumar a la deuda','1':rk === 'goal' ? 'Apartar dinero' : 'Aportar','-1':rk === 'goal' ? 'Sacar dinero' : 'Retirar'}[kind];
-  const h = {pago:`Debes ${M(max)}. Lo que pagues se resta del mes que viene.`,cargo:'Una compra nueva u otro cargo que aumenta lo que debes.','1':'Se resta de lo que tienes disponible este mes.','-1':`Tienes ${M(max)}. Vuelve a tu disponible del mes.`}[kind];
+  const h = {pago:o.card ? `Debes ${M(max)}. Tus compras ya cuentan como gastos, así que este pago no se resta otra vez.` : `Debes ${M(max)}. Lo que pagues se resta del mes que viene.`,cargo:o.card ? 'Intereses u otros cargos. Si es una compra, anótala en Gastos y elige esta tarjeta.' : 'Una compra nueva u otro cargo que aumenta lo que debes.','1':'Se resta de lo que tienes disponible este mes.','-1':`Tienes ${M(max)}. Vuelve a tu disponible del mes.`}[kind];
   open(T, `<p class="mute"><b>${esc(o.n)}</b><br>${h}</p>${p ? p.note : way('move',kind === 'cargo' ? 'Subir foto de la compra' : 'Subir foto del comprobante','Lee el monto y la fecha',ref,kind)}${moneyIn('m', p ? p.a : amt ? Math.min(amt,max) : kind === 'pago' && s.need ? s.need : '', null, {two:!!p?.two})}${F('m-f','Fecha',I('m-f',p?.f || C.ymd(),`type="date" max="${C.ymd()}"`))}${foot('Guardar')}`, () => {
     const raw = amount('m-a'); if (!raw) return fail('Escribe un monto mayor que cero.'); if (!val('m-f')) return fail('Elige una fecha.');
     const it = {id:C.uid(), k:'move', rk, ref, f:val('m-f'), t:Date.now()}; if (!putMoney(it,raw,1)) return false;
@@ -721,7 +740,7 @@ const A = {
   ir: d => go(d.v), mes: d => { cur = C.addM(cur,+d.n); daySel = 0; part = ''; render(); }, nuevo: d => txSheet(null, d.t), varios: manySheet, cerrar: close,
   foto: () => { pick = {kind:'tx', t:sheet.open && $('#t-a') ? draft.t : ''}; $('#file').click(); },
   fotoform: d => { const typed = {}; if (sheet.open) for (const el of sheet.querySelectorAll('input,select')) if (el.id) typed[el.id] = el.value; pick = {kind:d.k, ref:d.id || '', s:d.s || '', typed, t:draft.t}; $('#file').click(); }, historial: d => histSheet(d.k, +d.n || 100), tx: d => txSheet(R[d.id]), solo: d => { only = d.k; render(); },
-  tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = QN[d.t]; if ($('#t-l')) { $('#t-l').textContent = d.t === 'paso' ? '¿Qué pasó?' : 'Categoría'; $('#t-h').hidden = d.t !== 'paso'; const r = $('#t-r')?.closest('.f'); if (r) r.style.display = d.t === 'paso' ? 'none' : ''; } for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); autoCat(); },
+  tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = QN[d.t]; if ($('#t-l')) { $('#t-l').textContent = d.t === 'paso' ? '¿Qué pasó?' : 'Categoría'; $('#t-h').hidden = d.t !== 'paso'; const r = $('#t-r')?.closest('.f'); if (r) r.style.display = d.t === 'paso' ? 'none' : ''; } for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); const k = $('#t-k-f'); if (k) k.style.display = d.t === 'gasto' ? '' : 'none'; autoCat(); },
   cat: d => { draft.c = d.c; draft.picked = true; paintCats(); },
   deuda: d => debtSheet(R[d.id]), pagar: d => moveSheet(d.id,'pago'), cargo: d => moveSheet(d.id,'cargo'), meses: d => { openDebt = openDebt === d.id ? '' : d.id; render(); },
   meta: d => goalSheet(R[d.id]), mover: d => moveSheet(d.id,d.s), inv: d => invSheet(R[d.id]), valor: d => valueSheet(R[d.id]), limite: d => limitSheet(d.c), categoria: d => { const t = sheet.scrollTop, on = sheet.open && d.m; catSheet(d.c, d.m); if (on) sheet.scrollTop = t; }, ano: d => yearSheet(+d.y || undefined),
@@ -734,6 +753,7 @@ const A = {
   otipo: d => { draft.tipo = d.k; for (const b of sheet.querySelectorAll('[data-a=otipo]')) b.setAttribute('aria-pressed', b.dataset.k === d.k); $('#o-r').innerHTML = refOpts(d.k); targetPrev(); },
   oplazo: d => { draft.meses = +d.n; for (const b of sheet.querySelectorAll('[data-a=oplazo]')) b.setAttribute('aria-pressed', b.dataset.n === d.n); targetPrev(); },
   otravez: d => { const {u, ...x} = R[d.id]; save({...x, id:C.uid(), m0:C.ym(C.ymd())}); render(); toast('Meta empezada otra vez'); },
+  guiapaso: d => { const old = S().guia || []; save({...S(), guia:[...old, d.n]}); render(); if (d.n === 'todo') toast('Guía oculta', () => { save({...S(), guia:old}); render(); }); },
   ocultar: d => { const old = S(), m = C.ym(C.ymd()); save({...old, hush:[...(old.hush || []).filter(h => h.startsWith(m)), `${m}:${d.n}`]}); render(); toast('Oculta por este mes', () => { save({...S(), hush:old.hush || []}); render(); }); },
   metaplan: () => { const old = S(), f = C.targetPlan(R).fix; if (!f) return; save({...old, plan:{...old.plan, ...f}}); render(); toast('Tu plan del mes ya incluye tus metas', () => { save({...S(), plan:old.plan}); render(); }); },
   fijos: fixesSheet, fijo: d => fixSheet(R[d.id]), fijover: d => fixAsk(R[d.id], d.f), fijook: d => fixOk([{x:R[d.id], f:d.f}]), fijotodos: () => fixOk(C.fixDue(R).filter(e => e.due)),
