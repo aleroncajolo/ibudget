@@ -1,5 +1,5 @@
 // Archivos además de fotos: Excel, CSV, Word, texto y OFX del banco. Se abren en el propio aparato, sin librerías.
-import {num, ymd, classify, settings, r2, norm} from './core.js';
+import {CATS, INCATS, num, ymd, classify, settings, r2, norm, orient, sideOf} from './core.js';
 import {L, EN} from './lang.js';
 
 export const ACCEPT = 'image/*,application/pdf,.pdf,.csv,.tsv,.txt,.xlsx,.xls,.docx,.ofx,.qfx,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -84,20 +84,27 @@ export function fixDates(rows) {
   const c = columns(rows); if (!c) return {rows, head:0}; const f = dateCol(rows.slice(c.i+1).map(r => r[c.f] || ''));
   return {rows:rows.map((r, i) => i <= c.i ? r : r.map((v, j) => j === c.f ? f(v) || v : v)), head:c.i + 1};
 }
-// Sin IA: tabla del banco → movimientos. null si no se reconocen las columnas.
-export function tableTx(rows, R = {}, today = ymd()) {
-  const c = columns(rows); if (!c) return null; const S = settings(R), body = rows.slice(c.i+1), date = dateCol(body.map(r => r[c.f] || ''), today), title = rows.slice(0,c.i+1).flat().join(' ');
-  const l = body.map(r => {
-    let a = c.a !== undefined ? money(r[c.a]) : NaN; if (c.a === undefined) { const o = Math.abs(money(r[c.out])) || 0, n = Math.abs(money(r[c.in])) || 0; a = n - o; }
+// Tabla del banco → movimientos, con las pistas para saber si entró o salió. null si no se reconocen las columnas.
+// n = número de línea, el mismo que ve la IA en chunks()
+export function tableRows(rows, R = {}, today = ymd()) {
+  const c = columns(rows); if (!c) return null; const S = settings(R), body = rows.slice(c.i+1), date = dateCol(body.map(r => r[c.f] || ''), today), title = rows.slice(0,c.i+1).flat().join(' '), hb = rows[c.i].findIndex(h => /balance|saldo/.test(norm(h)) && !/original/.test(norm(h)));
+  return body.map((r, i) => {
+    let a, col = '', s = ''; const raw = r[c.a] || '';
+    if (c.a !== undefined) { a = money(raw); s = a < 0 ? '-' : /\+/.test(raw) ? '+' : ''; } else { const o = Math.abs(money(r[c.out])) || 0, n = Math.abs(money(r[c.in])) || 0; a = n || o; col = n ? 'in' : 'out'; }
     const f = date(r[c.f] || ''), d = (r[c.d] || '').slice(0,60), k = norm(r[c.t] || ''); if (!f || !a || /^(saldo|balance|total|beginning balance|ending balance|opening balance)\b/.test(norm(d))) return null;
-    const minus = /^(debit|debito|cargo|dr|d|gasto|expense|egreso|withdrawal)$/.test(k), plus = /^(credit|credito|abono|cr|c|h|ingreso|income|deposit)$/.test(k); if (minus || plus) a = plus ? Math.abs(a) : -Math.abs(a);
-    const cur = norm(r[c.m] || '').toUpperCase(); return {a, f, d, said:minus || plus, bs:/^(VES|VEF|VED|BS\.?|BOLIVARES)$/.test(cur) || !cur && /\bbs\.?\b|bol[ií]var/i.test(title + ' ' + (r[c.a ?? c.out] || '')), cur};
+    if (/^(debit|debito|cargo|dr|d|gasto|expense|egreso|withdrawal)$/.test(k)) col = 'out'; else if (/^(credit|credito|abono|cr|c|h|ingreso|income|deposit)$/.test(k)) col = 'in';
+    const cur = norm(r[c.m] || '').toUpperCase(), bs = /^(VES|VEF|VED|BS\.?|BOLIVARES)$/.test(cur) || !cur && /\bbs\.?\b|bol[ií]var/i.test(title + ' ' + (r[c.a ?? c.out] || '')), two = !!S.cur2 && (S.cur2 === 'VES' ? bs : cur === S.cur2), b = hb >= 0 && /\d/.test(r[hb] || '') ? money(r[hb]) : NaN;
+    return {n:i+1, a:r2(Math.abs(a)), s, col, bal:isNaN(b) ? null : b, x:`${d} ${r[c.t] || ''}`, src:/\b(credit card|tarjeta de credito|card no|card number)\b/.test(norm(title)) ? 'tarjeta' : '', d:d || L('Sin nombre','No name'), f:f <= today ? f : today, nof:f > today, two, odd:!two && /^[A-Z]{3}$/.test(cur) && cur !== S.cur ? cur : ''};
   }).filter(Boolean);
-  // Tarjeta de crédito: las compras vienen en positivo y los pagos en negativo. Todo en positivo: son gastos.
-  const neg = l.filter(x => x.a < 0), flip = c.a !== undefined && !l.some(x => x.said) && (!neg.length || neg.length < l.length/2 && neg.some(x => /payment|pago|thank you|gracias/.test(norm(x.d))));
-  return l.map(x => {
-    const t = (flip ? x.a < 0 : x.a > 0) ? 'ingreso' : 'gasto', two = !!S.cur2 && (S.cur2 === 'VES' ? x.bs : x.cur === S.cur2), odd = !two && /^[A-Z]{3}$/.test(x.cur) && x.cur !== S.cur ? x.cur : '', ok = x.f <= today;
-    return {t, a:r2(Math.abs(x.a)), two, odd, d:x.d || L('Sin nombre','No name'), ...classify(x.d,R,t), f:ok ? x.f : today, nof:!ok};
+}
+// Junta la tabla con lo que entendió la IA (ai: línea → {d, clase, src, t...}). Montos, fechas y signo salen siempre de la tabla.
+export function tableTx(rows, R = {}, today = ymd(), ai) {
+  const l = tableRows(rows, R, today); if (!l) return null;
+  const votes = ai ? [...ai.values()].map(x => x.src) : [], src = l[0]?.src || (votes.filter(v => v === 'tarjeta').length > votes.length/2 ? 'tarjeta' : ''), of = x => ai?.get(x.n), g = x => classify(x.d,R,'gasto');
+  const side = orient(l.map(x => { const y = of(x); return {...x, src, clase:y ? y.clase : g(x).sure ? 'compra' : '', ai:y?.t, hint:sideOf(R,x.d) || y && sideOf(R,y.d)}; }));
+  return l.map((x, i) => {
+    const {t, ok} = side[i], y = of(x), same = y && y.t === t, fit = y && y.cat !== 'Otros' && (t === 'gasto' ? y.cat in CATS : INCATS.includes(y.cat)), d = y?.d || x.d, base = {t, dir:ok || !ai && t === 'gasto' && g(x).sure, a:x.a, two:x.two, odd:x.odd, d, f:x.f, nof:x.nof};
+    return y ? {...base, clase:y.clase, ...(same ? {c:y.c, sure:y.sure, opts:y.opts} : {opts:[], ...(fit ? {c:y.cat, sure:true} : classify(d,R,t))})} : {...base, ...classify(d,R,t)};
   });
 }
 
@@ -141,13 +148,13 @@ export async function openFile(f) {
   if (/<STMTTRN>/i.test(t)) return doc(ofxRows(t));
   const rows = /<tr[\s>]/i.test(t) ? htmlRows(t) : csvRows(t); return rows?.length ? doc(rows) : {kind:'doc', f, text:/<(html|body)[\s>]/i.test(t) ? plain(t) : t.trim()};
 }
-// Para la IA: pedazos de pocas líneas, cada uno con los títulos de la tabla
+// Para la IA: pedazos de pocas líneas, cada uno con los títulos de la tabla y las líneas numeradas. {text, part: índice de la tabla}
 export const MAX = 500;
 export function chunks(d, size = 80) {
   const out = []; let total = 0;
-  for (const rows of d.parts || [d.rows]) {
-    const g = rows ? fixDates(rows) : null, ls = g ? g.rows.map(r => r.join(' | ')) : d.text.split('\n').filter(x => x.trim()), head = ls.slice(0, g?.head || 0), body = ls.slice(head.length); total += body.length;
-    for (let i = 0; i < body.length; i += size) out.push([...head, ...body.slice(i, i+size)].join('\n').slice(0,40000));
+  for (const [part, rows] of (d.parts || [d.rows]).entries()) {
+    const g = rows ? fixDates(rows) : null, ls = g ? g.rows.map(r => r.join(' | ')) : d.text.split('\n').filter(x => x.trim()), head = ls.slice(0, g?.head || 0), body = ls.slice(head.length).map((x, i) => head.length ? `${i+1}) ${x}` : x); total += body.length;
+    for (let i = 0; i < body.length; i += size) out.push({part, text:[...head, ...body.slice(i, i+size)].join('\n').slice(0,40000)});
   }
   if (total > MAX) throw no(`Ese archivo tiene ${total} líneas. Sube hasta ${MAX} a la vez, por ejemplo un mes o dos.`,`That file has ${total} lines. Upload up to ${MAX} at a time, like a month or two.`);
   return out;

@@ -169,3 +169,6 @@ dialog{width:min(520px,calc(100vw - 32px));margin:auto;border-radius:28px;max-he
 .say{position:sticky;bottom:12px;display:flex;gap:10px;align-items:center;background:var(--card);box-shadow:0 0 0 12px var(--card);z-index:1}.say input{flex:1;min-width:0}.say .round{flex:none;background:var(--deep);color:#fff}.say .round:disabled{opacity:.45}
 .side>.mute{margin-bottom:10px}
 .b:disabled{opacity:.6}
+.seg.io{background:var(--card)}.seg.io [data-t=ingreso][aria-pressed=true]{background:#dff3e0;color:#00530d;box-shadow:none}.seg.io [data-t=gasto][aria-pressed=true]{background:var(--deep);color:#fff;box-shadow:none}
+.rsum{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rsum div{background:var(--soft);border-radius:16px;padding:12px 14px;min-width:0}.rsum small{display:block}.rsum b{font-size:18px;overflow-wrap:anywhere}.rsum .plus b{color:var(--good)}
+.acts.io{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acts.io .in{background:#dff3e0;color:#00530d}.acts.io .out{background:var(--deep);color:#fff}

@@ -377,6 +377,40 @@ export function findDate(s, today = ymd()) {
   const f = `${y}-${p2(mo)}-${p2(d)}`;
   return f <= today && y > 2000 ? f : '';
 }
+// ¿Entró o salió? Se decide con lo que dice el documento, no a ojo. Cada e trae las pistas de una línea:
+// {a, s:'+'|'-'|'' signo impreso, col:'in'|'out'|'' columna, bal:saldo|null, src:'cuenta'|'tarjeta'|'recibo'|'', x:texto, clase, ai, hint: como lo anotó antes}
+// Devuelve {t, ok}; ok = false si falta una prueba o las pistas se contradicen: entonces se pregunta.
+const INW = /\b(payroll|direct dep\w*|nomina|sueldo|salary|deposit|deposito|received|recibid[oa]|recibiste|abono|refund|reembolso|devolucion|cashback|interest (paid|payment|earned)|intereses ganados)\b|\b(zelle|transfer\w*|payment|pago|pago movil|money)( \w+){0,2} (from|de parte de)\b/;
+const OUTW = /\b(purchase|compra|sent|enviad[oa]|enviaste|withdrawal|retiro|atm|fee|comision|bill pay|debit card)\b|\b(zelle|transfer\w*|payment|pago|pago movil|money)( \w+){0,2} (to|a|para)\b/;
+export function orient(l) {
+  const G = 'gasto', I = 'ingreso', no = t => t === G ? I : G, out = l.map(() => null);
+  const word = e => { const x = norm(e.x); if (e.src === 'tarjeta' && (/\b(payment|pago|thank you|gracias|refund|devolucion|credit)\b/.test(x) || /^(pago_tarjeta|devolucion)$/.test(e.clase))) return I; const a = INW.test(x), b = OUTW.test(x); return a !== b ? (a ? I : G) : e.clase === 'devolucion' ? I : ''; };
+  const guess1 = e => word(e) || e.hint || (e.clase === 'compra' ? G : '');
+  for (const src of new Set(l.map(e => e.src || 'cuenta'))) {
+    const ix = l.map((e,i) => i).filter(i => (l[i].src || 'cuenta') === src), card = src === 'tarjeta';
+    // 1. Saldo: si después de la línea hay más dinero, entró. Vale en orden de fecha o al revés.
+    const by = step => ix.map((i,k) => { const p = l[ix[k+step]]; if (!p || p.bal == null || l[i].bal == null) return ''; const d = l[i].bal - p.bal; return Math.abs(Math.abs(d) - l[i].a) < .015 ? ((d > 0) !== card ? I : G) : ''; });
+    const A = by(-1), B = by(1), n = z => z.filter(Boolean).length, bal = n(A) === n(B) ? null : n(A) > n(B) ? A : B, useBal = bal && n(bal) > 1;
+    // 2. Signo: si solo lo llevan los de un lado, los que no lo llevan son del otro
+    const has = k => ix.some(i => l[i].s === k), full = i => l[i].s || (has('-') ? '+' : has('+') ? '-' : '');
+    const sign = i => { const k = full(i); return !k ? '' : k === '+' ? I : G; };
+    // En una tarjeta (o si las compras salen "al revés") el signo significa lo contrario
+    let yes = 0, nope = 0; for (const i of ix) { const g = guess1(l[i]), k = sign(i); if (g && k) g === k ? yes++ : nope++; } const flip = nope > yes && (nope > 1 || card) || card && !yes && !nope;
+    ix.forEach((i,k) => {
+      const e = l[i], w = word(e), g = guess1(e), sg = sign(i) && (flip ? no(sign(i)) : sign(i)), ev = useBal && bal[k] || (e.col === 'in' ? I : e.col === 'out' ? G : '');
+      if (ev) out[i] = {t:ev, ok:true};
+      else if (sg) out[i] = {t:sg, ok:!g || g === sg};
+      else if (g || src === 'recibo') out[i] = {t:g || e.ai || G, ok:!e.ai || !g || e.ai === g};
+      else out[i] = {t:e.ai || G, ok:false};
+    });
+  }
+  return out;
+}
+// Cómo la persona ha anotado siempre ese nombre: solo sirve si nunca lo usó para los dos lados
+export function sideOf(R, d) {
+  const n = norm(d), t = new Set(); if (n) for (const y of Object.values(R)) if (!y.del && (norm(y.d) === n || y.s && norm(y.s) === n)) { if (y.k === 'tx') t.add(y.t); else if (y.k === 'paso') t.add(PASO[y.c] > 0 ? 'ingreso' : PASO[y.c] < 0 ? 'gasto' : '?'); }
+  return t.size === 1 && !t.has('?') ? [...t][0] : '';
+}
 // Texto sacado de una foto sin IA: busca el TOTAL; si no hay, cada línea con monto.
 export function parseReceipt(text, R = {}, today = ymd()) {
   const S = settings(R), lines = text.split('\n').map(x => x.trim()).filter(Boolean);
@@ -387,9 +421,10 @@ export function parseReceipt(text, R = {}, today = ymd()) {
     const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\bdate\b|invoice|receipt|\d{5}/i.test(l)) || L('Compra','Purchase');
     return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f, nof}];
   }
-  return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
-    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || L('Compra','Purchase'), t = INC.test(norm(l)) || /\+\s*[$€]?\s*\d/.test(l) ? 'ingreso' : 'gasto';
-    return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f, nof:nof && !findDate(l,today)};
+  const rows = lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)), side = orient(rows.map(({l,a}) => ({a, x:l, s:/[-−–]\s*[$€]?\s*\d[\d.,]*\s*$|\(\s*[$€]?\d[\d.,]*\)/.test(l) ? '-' : /\+\s*[$€]?\s*\d/.test(l) ? '+' : '', hint:INC.test(norm(l)) ? 'ingreso' : ''})));
+  return rows.map(({l,a}, i) => {
+    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || L('Compra','Purchase'), t = side[i].t;
+    return {t, dir:side[i].ok || classify(d,R,t).sure && t === 'gasto', a, two, d, ...classify(d,R,t), f:findDate(l,today) || f, nof:nof && !findDate(l,today)};
   });
 }
 // Montos de una línea: con símbolo, decimales o miles; sin porcentajes, fechas ni ganancias con signo

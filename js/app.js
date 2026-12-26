@@ -508,7 +508,21 @@ function manySheet() {
 }
 // Cuando no hay pista de la categoría, se pregunta antes de revisar. La respuesta queda aprendida por el nombre.
 let qs = null;
-async function review(l, note = '', many) {
+// Primero, lo que no se sabe si entró o salió: se pregunta una vez por nombre
+let dq = null;
+function review(l, note = '', many) {
+  const g = new Map(); for (const x of l) if (x.dir === false) { const k = C.norm(x.d); g.set(k, [...(g.get(k) || []), x]); }
+  dq = {l, note, many, i:0, g:[...g.values()].sort((a,b) => C.sum(b, x => x.a) - C.sum(a, x => x.a)).slice(0,8)}; dirAsk();
+}
+function dirAsk() {
+  const g = dq.g[dq.i], n = dq.g.length; if (!g) { const {l, note, many} = dq; dq = null; return review2(l, note, many); }
+  const x = g[0], cur = x.two ? S().cur2 : S().cur;
+  open(n > 1 ? L(`Entró o salió: ${dq.i+1} de ${n}`,`In or out: ${dq.i+1} of ${n}`) : L('¿Entró o salió?','In or out?'), `<div class="q"><span class="ic">${ico('ask')}</span>${L('<p>¿Este dinero te entró o te salió?</p>','<p>Did this money come in or go out?</p>')}<h3>${esc(x.d)}</h3><b>${esc(C.money(C.sum(g, y => y.a), cur))}</b> <small>${g.length > 1 ? L(`${g.length} movimientos`,`${g.length} transactions`) : C.dName(x.f)}</small></div><div class="acts io">${btn('dir',L('Entró','Came in'),'in','data-t="ingreso"')}${btn('dir',L('Salió','Went out'),'out','data-t="gasto"')}</div>${g.length > 1 ? `<p class="mute">${L('Si no todos son iguales, los cambias al revisar.','If they’re not all the same, you can change them when you check.')}</p>` : ''}`);
+}
+// Cambia de lado y recuerda la categoría que tenía en cada uno, por si se vuelve atrás
+const turn = (x, t) => { if (x.t === t) return; const {c, to, sure, opts} = x, was = x.was; Object.assign(x, {t, to:'', who:0, back:0, opts:[]}, was || C.classify(x.d,R,t), {was:{c, to, sure, opts}}); };
+function dirSet(t) { if (!dq) return; for (const x of dq.g[dq.i]) { turn(x,t); x.dir = true; } dq.i++; dirAsk(); }
+async function review2(l, note = '', many) {
   if (l.some(x => x.two)) await ensureRate();
   const seen = new Set(); C.findDups(R,l).forEach((d,i) => {
     const x = l[i], k = [x.t,x.a,x.f,C.norm(x.d)].join('|'); x.dup = d;
@@ -580,6 +594,25 @@ function answer(c) {
   nextQ();
 }
 let rev = [];
+// Solo las opciones del lado que toca: si entró, ingresos; si salió, gastos
+const revCats = x => { const inn = x.t === 'ingreso', now = x.to || `${x.t}|${x.c}`;
+  return [inn ? [L('Ingreso','Income'),C.INCATS.map(c => ['ingreso|'+c,tr(c)])] : [L('Gasto','Expense'),[...Object.keys(C.CATS).map(c => ['gasto|'+c,tr(c)]),['gasto|+',L('Nueva categoría…','New category…')]]],
+    [L('Se compensa','Evens out'),Object.keys(C.PASO).filter(c => !C.PASO[c] || C.PASO[c] > 0 === inn).map(c => ['paso|'+c,tr(c)])], [inn ? L('Lo saqué de','I took it from') : L('Lo pasé a','I moved it to'),ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join(''); };
+function revSide(i, t) {
+  const x = rev[i]; turn(x,t); x.dir = true; $(`#r${i}-c`).innerHTML = revCats(x); $(`#r${i}-n`)?.remove(); $(`#r${i}-q`)?.remove(); $(`#r${i}-w`)?.remove();
+  for (const b of sheet.querySelectorAll(`[data-a=lado][data-i="${i}"]`)) b.setAttribute('aria-pressed', b.dataset.t === t);
+}
+// Al cambiar de lado puede coincidir con algo ya registrado: se desmarca y se avisa
+function revDups() {
+  C.findDups(R,rev).forEach((d,i) => { const x = rev[i], on = $(`#r${i}-on`); if (!d || x.dup || !on) return; x.dup = d; on.checked = false; on.closest('label').insertAdjacentHTML('afterend', `<small class="tag warn">${L(`Ya registrado: ${esc(d.label)}`,`Already added: ${esc(d.label)}`)}, ${C.dName(d.f)}</small>`); on.nextElementSibling.textContent = `${x.d} · ${C.money(x.a, x.two ? S().cur2 : S().cur)}`; });
+}
+// Cuánto entró y cuánto salió en total: si algo quedó al revés, aquí se nota
+function revSum() {
+  const el = $('#r-sum'); if (!el) return; const st = S(), on = rev.map((x,i) => ({x, i})).filter(({i}) => sheet.querySelector(`#r${i}-on`)?.checked), box = (t, h) => {
+    const l = on.filter(({x}) => x.t === t), by = two => { const g = l.filter(({i}) => (!!st.cur2 && val(`r${i}-m`) === st.cur2) === two); return g.length ? C.money(C.sum(g, ({i}) => amount(`r${i}-a`) || 0), two ? st.cur2 : st.cur) : ''; };
+    return `<div class="${t === 'ingreso' ? 'plus' : ''}"><small>${h} · ${l.length}</small><b>${esc([by(false),by(true)].filter(Boolean).join(' + ') || C.money(0,st.cur))}</b></div>`; };
+  el.innerHTML = box('ingreso',L('Entró','Came in')) + box('gasto',L('Salió','Went out'));
+}
 function list(l, note = '', force) {
   rev = l.map(x => ({...x, on:!x.dup && x.twice !== 2})).sort((a,b) => b.on - a.on); // lo repetido queda al final, sin marcar
   const st = S(), out = rev.filter(x => !x.on).length;
@@ -587,9 +620,11 @@ function list(l, note = '', force) {
   if (out) note += `<p class="okn">${ico('check')}<span>${out > 1 ? L(`${out} ya estaban registrados y no se guardarán otra vez.`,`${out} were already added and won’t be saved again.`) : L('1 ya estaba registrado y no se guardará otra vez.','1 was already added and won’t be saved again.')}</span></p>`;
   if (rev.some(x => x.two)) note += `<p class="mute">${L(`Los montos en ${esc(curN(st.cur2))} se pasan a ${st.cur} con la tasa ${st.src === 'mano' || !autoRate() ? 'que escribiste' : SRC[st.src]} de cada fecha.`,`Amounts in ${esc(curN(st.cur2))} are converted to ${st.cur} using ${st.src === 'mano' || !autoRate() ? 'the rate you typed' : `each day’s ${SRC[st.src]} rate`}.`)}</p>`;
   const cs = C.cards(R), stm = cs.length === 1 && rev.some(x => x.clase === 'pago_tarjeta' && x.t === 'ingreso') ? cs[0].id : ''; // la foto es del estado de esa tarjeta
-  open(L('Revisa antes de guardar','Check before saving'), `${note}${rev.some(x => x.on && x.t === 'gasto' && !x.to) ? cardSel('r-k', stm, 'gasto', L('Estas compras se pagaron con (opcional)','These were paid with (optional)')) : ''}<div id="rev">${rev.map((x,i) => `<fieldset><label class="ck"><input type="checkbox" id="r${i}-on" ${x.on ? 'checked' : ''}><span>${x.on ? L('Incluir','Include') : `${esc(x.d)} · ${esc(C.money(x.a, x.two ? st.cur2 : st.cur))}`}</span></label>${x.dup ? `<small class="tag warn">${L(`Ya registrado: ${esc(x.dup.label)}`,`Already added: ${esc(x.dup.label)}`)}, ${C.dName(x.dup.f)}</small>` : x.twice ? L('<small class="tag warn">Sale dos veces en lo que subiste</small>','<small class="tag warn">Shows up twice in what you uploaded</small>') : ''}${x.sure === false && x.on ? L('<small class="tag warn">Revisa la categoría</small>','<small class="tag warn">Check the category</small>') : ''}${x.odd ? L(`<small class="tag warn">Está en ${esc(x.odd)}: revisa el monto</small>`,`<small class="tag warn">It’s in ${esc(x.odd)}: check the amount</small>`) : ''}
+  const head = `<p class="mute">${rev.length > 1 ? L(`Leí ${rev.length} movimientos. Aquí están todos.`,`I read ${rev.length} transactions. They’re all here.`) : ''}</p><div id="r-sum" class="rsum" aria-live="polite"></div>${rev.length > 2 ? btn('voltear',ico('repeat')+L('¿Está al revés? Cambiar todos','All reversed? Swap them'),'link') : ''}`;
+  open(L('Revisa antes de guardar','Check before saving'), `${note}${head}${rev.some(x => x.on && x.t === 'gasto' && !x.to) ? cardSel('r-k', stm, 'gasto', L('Estas compras se pagaron con (opcional)','These were paid with (optional)')) : ''}<div id="rev">${rev.map((x,i) => `<fieldset><label class="ck"><input type="checkbox" id="r${i}-on" ${x.on ? 'checked' : ''}><span>${x.on ? L('Incluir','Include') : `${esc(x.d)} · ${esc(C.money(x.a, x.two ? st.cur2 : st.cur))}`}</span></label>${x.dup ? `<small class="tag warn">${L(`Ya registrado: ${esc(x.dup.label)}`,`Already added: ${esc(x.dup.label)}`)}, ${C.dName(x.dup.f)}</small>` : x.twice ? L('<small class="tag warn">Sale dos veces en lo que subiste</small>','<small class="tag warn">Shows up twice in what you uploaded</small>') : ''}${x.dir === false && x.on ? `<small class="tag warn" id="r${i}-w">${L('¿Entró o salió? Revísalo','In or out? Check it')}</small>` : ''}${x.sure === false && x.on ? `<small class="tag warn" id="r${i}-q">${L('Revisa la categoría','Check the category')}</small>` : ''}${x.odd ? L(`<small class="tag warn">Está en ${esc(x.odd)}: revisa el monto</small>`,`<small class="tag warn">It’s in ${esc(x.odd)}: check the amount</small>`) : ''}
+    <div class="seg io" role="group" ${L('aria-label="Entró o salió"','aria-label="In or out"')}>${[['ingreso',L('+ Entró','+ Came in')],['gasto',L('− Salió','− Went out')]].map(([t,n]) => `<button type="button" data-a="lado" data-i="${i}" data-t="${t}" aria-pressed="${x.t === t}">${n}</button>`).join('')}</div>
     <div class="two">${I(`r${i}-d`,x.d,L('aria-label="Descripción" maxlength="60"','aria-label="Description" maxlength="60"'))}${N(`r${i}-a`,x.a,L('aria-label="Monto"','aria-label="Amount"'))}</div>
-    <div class="three"><select id="r${i}-c" ${L('aria-label="Categoría"','aria-label="Category"')}>${[[L('Gasto','Expense'),[...Object.keys(C.CATS).map(c => ['gasto|'+c,tr(c)]),['gasto|+',L('Nueva categoría…','New category…')]]],[L('Ingreso','Income'),C.INCATS.map(c => ['ingreso|'+c,tr(c)])],[L('Se compensa','Evens out'),Object.keys(C.PASO).map(c => ['paso|'+c,tr(c)])],[L('Lo pasé a','I moved it to'),ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === (x.to || `${x.t}|${x.c}`) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>${I(`r${i}-f`,x.f,`${L('type="date" aria-label="Fecha"','type="date" aria-label="Date"')} max="${C.ymd()}"`)}${st.cur2 ? `<select id="r${i}-m" ${L('aria-label="Moneda"','aria-label="Currency"')}><option value="${st.cur}">${curN(st.cur)}</option><option value="${st.cur2}" ${x.two ? 'selected' : ''}>${curN(st.cur2)}</option></select>` : ''}</div></fieldset>`).join('')}</div>${foot(L('Guardar','Save'))}`, () => {
+    <div class="three"><select id="r${i}-c" ${L('aria-label="Categoría"','aria-label="Category"')}>${revCats(x)}</select>${I(`r${i}-f`,x.f,`${L('type="date" aria-label="Fecha"','type="date" aria-label="Date"')} max="${C.ymd()}"`)}${st.cur2 ? `<select id="r${i}-m" ${L('aria-label="Moneda"','aria-label="Currency"')}><option value="${st.cur}">${curN(st.cur)}</option><option value="${st.cur2}" ${x.two ? 'selected' : ''}>${curN(st.cur2)}</option></select>` : ''}</div></fieldset>`).join('')}</div>${foot(L('Guardar','Save'))}`, () => {
     const items = [], nc = [];
     for (const i of rev.keys()) {
       if (!sheet.querySelector(`#r${i}-on`).checked) continue;
@@ -604,6 +639,7 @@ function list(l, note = '', force) {
     if (!items.length) return fail(L('Marca al menos uno.','Tick at least one.'));
     save(...nc, ...items); done(items.length === 1 ? L('Guardado','Saved') : L(`${items.length} movimientos guardados`,`${items.length} transactions saved`));
   });
+  revSum();
 }
 // Muestra "Leyendo", corre la lectura y, si falla, explica por qué. Si la persona cerró, no hace nada.
 async function reading(fn, retry) {
@@ -617,7 +653,7 @@ const photos = (files, t) => reading(async say => {
   const l = await AI.readPhotos(files, R, say);
   if (!l.length) throw new Error(L('No encontré movimientos ahí. Si es una foto, prueba con más luz o más de cerca.','I didn’t find any transactions there. If it’s a photo, try more light or get closer.'));
   // Si estaba anotando un ingreso, la foto es de un ingreso
-  if (t === 'ingreso' && (l.length === 1 || !AI.getKey())) for (const x of l) if (x.t !== t) Object.assign(x, {t, opts:[]}, C.classify(x.d,R,t));
+  if (t === 'ingreso' && (l.length === 1 || !AI.getKey())) for (const x of l) { turn(x,t); x.dir = true; }
   for (const x of l) x.photo = !!x.clase || l.length > 1;
   if (l.some(x => x.two)) await ensureRate();
   return () => review(l, AI.getKey() ? '' : NOAI, files.length > 1);
@@ -844,6 +880,7 @@ const A = {
   catano: d => { const y = +d.y, now = C.ym(C.ymd()), ms = C.yearCats(R,y)[d.c]?.months || [], i = ms.findLastIndex(v => v > 0); catSheet(d.c, y === +now.slice(0,4) ? now : `${y}-${String((i < 0 ? 11 : i)+1).padStart(2,'0')}`); }, todascats: () => { allCats = true; render(); }, mascats: () => { moreCats = true; paintCats(); },
   trozo: d => { catSel = catSel === d.c ? '' : d.c; $('#cats').innerHTML = catDonut(C.month(R,cur)); },
   parte: d => { part = part === d.n ? '' : d.n; $('#dona').innerHTML = donut(C.month(R,cur)); }, dia: d => { daySel = +d.n; $('#dias').innerHTML = daily(C.month(R,cur)); }, ajustes: settingsSheet,
+  dir: d => dirSet(d.t), lado: d => { const t = rev[+d.i].t; revSide(+d.i,d.t); if (t !== d.t) revDups(); revSum(); }, voltear: () => { rev.forEach((x,i) => revSide(i, x.t === 'gasto' ? 'ingreso' : 'gasto')); revDups(); revSum(); },
   resp: d => answer(d.c), que: d => whoSet(d.c), sueltos: whoSplit, partir: partSheet, parsi: () => pairDone(true), parno: () => pairDone(false),
   dupsi: () => { qs.dups.shift(); dupAsk(); }, dupno: () => { qs.dups.shift().dup = null; dupAsk(); }, dupver: () => list(qs.l, qs.note, true), dupotro: () => again?.(),
   mon: d => { setCur(d.p, d.k); $(`#${d.p}-a`)?.focus(); }, tasa: d => { RX.src = d.k; RX.off = 0; if (d.k !== 'mano' && !Rates.ready(S().cur)) RX.tried = 0; paintRate(); if (d.k === 'mano') $('#rx-r')?.focus(); }, moneda: d => { curV = d.k; render(); },
@@ -895,10 +932,10 @@ for (const n of ['pointerup','pointercancel']) sheet.addEventListener(n, () => {
 sheet.addEventListener('submit', e => { e.preventDefault(); onSubmit?.(); });
 document.addEventListener('submit', e => { if (e.target.id === 'hola') { e.preventDefault(); start($('#h-n').value.trim(), $('#h-c').value); } });
 document.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('calc') && d.isConnected && innerWidth <= 760) sumOpen = d.open; if (d.classList?.contains('hist') && d.isConnected) openHist[d.open ? 'add' : 'delete'](d.dataset.id); }, true);
-document.addEventListener('input', e => { if (e.target.id === 'buscar') { find = e.target.value; $('#lista').innerHTML = txList(curV ? C.onlyCur(R,cur,curV) : C.month(R,cur)); } else if (e.target.id === 't-d') autoCat(); else if (/^p-/.test(e.target.id)) planLeft(); else if (/^o-[amrv]$/.test(e.target.id)) targetPrev();
+document.addEventListener('input', e => { if (e.target.id === 'buscar') { find = e.target.value; $('#lista').innerHTML = txList(curV ? C.onlyCur(R,cur,curV) : C.month(R,cur)); } else if (/^r\d+-a$/.test(e.target.id)) revSum(); else if (e.target.id === 't-d') autoCat(); else if (/^p-/.test(e.target.id)) planLeft(); else if (/^o-[amrv]$/.test(e.target.id)) targetPrev();
   else if (e.target.id === 'rx-b') { RX.b = e.target.value; rxEq(); } else if (e.target.id === 'rx-r') { RX.man = e.target.value; rxEq(); } else if (RX && e.target.id === RX.p+'-a') rxEq(); else if (RX && [RX.p+'-m',RX.p+'-f'].includes(e.target.id)) paintRate(); });
 // "Nueva categoría…" en la revisión de fotos: abre un campo debajo
-document.addEventListener('change', e => { const m = /^r(\d+)-c$/.exec(e.target.id); if (!m) return; const id = `r${m[1]}-n`, el = $('#'+id); if (e.target.value === 'gasto|+') { if (!el) e.target.closest('.three').insertAdjacentHTML('afterend', I(id,'',L('maxlength="24" autocomplete="off" aria-label="Nueva categoría" placeholder="Nombre de la categoría"','maxlength="24" autocomplete="off" aria-label="New category" placeholder="Category name"'))); $('#'+id).focus(); } else el?.remove(); });
+document.addEventListener('change', e => { if (/^r\d+-(on|m)$/.test(e.target.id)) return revSum(); const m = /^r(\d+)-c$/.exec(e.target.id); if (!m) return; rev[m[1]].to = e.target.value; const id = `r${m[1]}-n`, el = $('#'+id); if (e.target.value === 'gasto|+') { if (!el) e.target.closest('.three').insertAdjacentHTML('afterend', I(id,'',L('maxlength="24" autocomplete="off" aria-label="Nueva categoría" placeholder="Nombre de la categoría"','maxlength="24" autocomplete="off" aria-label="New category" placeholder="Category name"'))); $('#'+id).focus(); } else el?.remove(); });
 $('#file').accept = ACCEPT;
 $('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) pick && pick.kind !== 'tx' ? formPhoto(f, pick) : photos(f, pick?.t); });
 $('#restore').addEventListener('change', async e => {
