@@ -50,3 +50,8 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - `js/ai.js` lectura de fotos · `js/drive.js` sincronización · `js/app.js` pantallas
 - `style.css` diseño, del teléfono hacia la compu
 - Al publicar cambios grandes, sube el número `V` en `sw.js`.
+
+## Regla fija: actualizar no borra nada
+Los datos de cada persona viven en su aparato y en su Drive, aparte del código. Para que siga así:
+- No cambiar el lugar donde se guardan (`mio.datos`, `ibudget-datos.json`) ni quitar o renombrar campos existentes. Los campos nuevos son opcionales.
+- `tests/versiones/` tiene datos hechos con cada versión publicada. `tests/run.sh` comprueba que se abren completos y con los mismos totales. Si falla, no se publica.

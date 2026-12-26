@@ -93,4 +93,15 @@ const yc = C.yearCats(YR,2026); eq([Object.keys(yc),yc.Mercado.months.slice(0,3)
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
 eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(C.live(s,'inv'), i => C.invVal(s,i)),1401.3,'ejemplo de inversiones'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
 print(JSON.stringify({...mo,tx:0,days:0})); print(C.tips(s,'2026-12-25').map(t=>'- '+t.h+' | '+t.p).join('\n'));
+// Actualizar nunca borra: datos creados con cada versión publicada deben abrirse completos y dar los mismos totales.
+// Al publicar una versión que cambie los datos, agrega aquí un archivo hecho con ella. Los viejos no se tocan.
+for (const v of ['f9e07e9','80b57f0','916c6a9','b30bf12','069b594','e2d5e26','c859d2e']) {
+  const raw = read(`tests/versiones/${v}.json`), o = JSON.parse(raw), R = JSON.parse(raw).R, m = C.month(R,'2026-12');
+  eq({inc:m.inc,exp:m.exp,free:m.free,debe:C.sum(C.live(R,'debt'), d => C.debtLeft(R,d))}, o.total, `versión ${v}: mismos totales`);
+  C.tips(R,'2026-12-25'); C.fixDue(R,'2026-12-25'); C.targets(R); C.byCur(R,'2026-12'); eq(R, o.R, `versión ${v}: abrir no cambia nada`);
+  eq(C.merge(o.R,{}), o.R, `versión ${v}: llega completa desde Drive`); eq(C.merge({nuevo:{id:'nuevo',k:'algo-futuro',u:5}}, o.R), {nuevo:{id:'nuevo',k:'algo-futuro',u:5}, ...o.R}, `versión ${v}: se combina sin perder`);
+}
+const vieja = {set:{id:'set',k:'set',cur:'USD',cur2:'VES',rate:900,u:1}, a:{id:'a',k:'tx',t:'gasto',a:10,d:'Pan',c:'Mercado',f:'2026-12-10',o:{a:9000,c:'VES',r:900},u:1}};
+eq([C.month(vieja,'2026-12').exp,C.byCur(vieja,'2026-12').b.exp,C.settings(vieja).rate],[10,9000,900],'bolívares anotados antes conservan su monto y su tasa');
+const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','mio'\]\.includes\(d\.app\)/.test(app),/ibudget-datos\.json/.test(read('js/drive.js'))],[true,true,true],'los datos siguen guardados en el mismo lugar');
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');
