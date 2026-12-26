@@ -1,14 +1,15 @@
 // Datos y cálculos. Nada de pantalla aquí, para poder probarlo aparte.
 // Todo vive en registros planos {id, k, u, del?}; u = última edición. Así dos
 // aparatos se combinan registro por registro y gana el más reciente.
-//   k:'tx'   gasto o ingreso    {t:'gasto'|'ingreso', a, d, c, f, o?:{a,r}}
+//   k:'tx'   gasto o ingreso    {t:'gasto'|'ingreso', a, d, c, f, o?:{a,c,r,s}}
+//            o = monto original en la segunda moneda, tasa usada y de dónde salió (oficial|paralelo|mano); a ya va convertido y no cambia
 //   k:'debt' deuda              {n, total, cuota, dia, tasa, f}
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
 //   k:'val'  foto del valor     {ref, a, f, t, via?:'foto'}   cuánto valía una inversión ese día
 //   (t = momento en que se anotó; ordena lo que pasó el mismo día)
-//   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda}
+//   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda, mix?:1 si se paga en las dos (a = total en la principal)}
 //            al confirmarlo nace un 'tx' con id `${fix.id}:${fecha}`; borrado = ese mes no (skip:1 = pausado, open:1 = volver a proponer)
 //            end:'AAAA-MM-01' = cancelado desde ese mes
 //   k:'target' meta por periodo  {tipo:'goal'|'inv'|'debt', a, meses:1|3|6|12, m0:'AAAA-MM', ref?:una sola cuenta, rep?:1 = empieza de nuevo al terminar}
@@ -75,7 +76,18 @@ export function merge(a, b) {
   return out;
 }
 export const DEFAULTS = {id:'set', k:'set', u:0, name:'', cur:'USD', cur2:'', rate:0, theme:'azul', budgets:{}, plan:{}};
-export const settings = R => ({...DEFAULTS, ...(R.set || {})});
+// Con dólares o euros, la segunda moneda es bolívares salvo que se elija otra ('no' = ninguna)
+let liveRate = 0; export const useRate = r => { liveRate = r || 0; };
+export function settings(R) {
+  const o = {...DEFAULTS, ...(R.set || {})}; o.cur2 = o.cur2 === 'no' ? '' : o.cur2 || (o.cur === 'USD' || o.cur === 'EUR' ? 'VES' : '');
+  o.src = o.src || 'oficial'; if (liveRate && o.cur2 === 'VES' && o.src !== 'mano') o.rate = liveRate; return o;
+}
+// Tasa vigente ese día: la de la fecha o la última publicada antes (fines de semana y feriados)
+export function rateAt(l, f) {
+  if (!l?.length || l[0][0] > f) return null; let a = 0, b = l.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (l[m][0] <= f) a = m; else b = m - 1; }
+  return Date.parse(f) - Date.parse(l[a][0]) > 10*864e5 ? null : {f:l[a][0], r:l[a][1]};
+}
 export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort((a,b) => a.f < b.f ? -1 : 1);
 
 const byWhen = (a,b) => a.f === b.f ? (a.t||0) - (b.t||0) : a.f < b.f ? -1 : 1;
@@ -133,6 +145,20 @@ export function debtDue(R, d, now = ymd()) {
   return {s: day > due ? 'vencida' : 'pendiente', left, need, paid, due, in: due - day};
 }
 
+// El mes separado por moneda. a = lo que fue en la principal; b = lo que fue en la segunda, con su equivalente (…A)
+export function byCur(R, m) {
+  const c2 = settings(R).cur2, z = () => ({inc:0,exp:0,put:0}), o = {a:z(), b:z(), bA:z(), any:false};
+  const add = (k, x) => { const w = x.o && x.o.c === c2; if (w) { o.any = true; o.b[k] = r2(o.b[k] + (x.a < 0 ? -x.o.a : x.o.a)); o.bA[k] = r2(o.bA[k] + x.a); } else o.a[k] = r2(o.a[k] + x.a); };
+  for (const x of live(R,'tx')) if (ym(x.f) === m) add(x.t === 'ingreso' ? 'inc' : 'exp', x);
+  for (const x of live(R,'move')) if (ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del) add('put', x);
+  for (const k of ['a','b','bA']) o[k].left = r2(o[k].inc - o[k].exp - o[k].put); return o;
+}
+// Movimientos de una sola moneda. k:'a'|'b'; en 'b' los montos van en la segunda moneda y main guarda el equivalente
+export function onlyCur(R, m, k) {
+  const c2 = settings(R).cur2, is = x => !!x.o && x.o.c === c2, x = month(R,m), tx = x.tx.filter(t => is(t) === (k === 'b')).map(t => k === 'b' ? {...t, a:t.o.a, main:t.a} : t), o = {...x, tx, cats:{}, main:{}};
+  for (const t of tx) if (t.t === 'gasto') { o.cats[t.c] = r2((o.cats[t.c]||0) + t.a); o.main[t.c] = r2((o.main[t.c]||0) + (t.main ?? t.a)); } return o;
+}
+export const hasTwo = R => { const c = settings(R).cur2; return !!c && live(R,'tx').some(x => x.o?.c === c); };
 export function month(R, m) {
   const tx = live(R,'tx').filter(x => ym(x.f) === m), mv = live(R,'move').filter(x => ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del);
   const of = k => sum(mv.filter(x => x.rk === k), x => x.a);
@@ -289,15 +315,18 @@ const INC = /\b(sueldo|salario|quincena|nomina|cobre|me pagaron|ingreso|deposito
 // "café 5, uber 12.30 ayer, mercado 80" → tres movimientos
 export function parseText(text, R = {}, today = ymd()) {
   const S = settings(R), out = [];
+  // "sueldo 500 y 20000 bs" = un pago mixto: dos partes con el mismo nombre
+  const bs = '(?:bs\\.?|bolivares|bolívares|bolos|ves)', us = '(?:\\$|usd|dolares|dólares)', n = '\\d[\\d.,]*', join = '\\s*(?:y|\\+|más|mas)\\s*';
+  if (S.cur2 === 'VES') text = String(text).replace(new RegExp(`([^\\n;,\\d$]*?)(\\$?\\s*${n})\\s*${us}?${join}(${n})\\s*${bs}(?![a-z])`,'gi'), (_, d, a, b) => `${d} ${a}\n${d} ${b} bs\n`).replace(new RegExp(`([^\\n;,\\d$]*?)(${n})\\s*${bs}${join}(\\$?\\s*${n})\\s*${us}?(?![a-z\\d])`,'gi'), (_, d, a, b) => `${d} ${a} bs\n${d} ${b}\n`);
   for (let part of String(text).split(/\n|;|,(?=\s)|\s+y\s+(?=\D+\d)/)) {
     part = part.trim(); if (!part) continue;
     const y = /\bayer\b/i.test(part), nums = part.match(/\d[\d.,]*/g);
     if (!nums) continue;
     const raw = nums[nums.length-1], a = num(raw);
     if (!(a > 0)) continue;
-    const isBs = !!S.cur2 && (S.cur2 === 'VES' ? /\d\s*(bs|bolivares|ves)\b|\bbs\.?\s*\d/i.test(part) : new RegExp('\\b'+S.cur2+'\\b','i').test(part));
+    const isBs = !!S.cur2 && (S.cur2 === 'VES' ? /\d\s*(bs|bol[ií]vares|bolos|ves)\b|\bbs\.?\s*\d/i.test(part) : new RegExp('\\b'+S.cur2+'\\b','i').test(part));
     let d = part.slice(0, part.lastIndexOf(raw)) + ' ' + part.slice(part.lastIndexOf(raw)+raw.length);
-    d = d.replace(/\b(ayer|hoy|bs\.?|bolivares|ves|usd|eur|cop|mxn|dolares|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de)\s+/i,'').replace(/\s+(por|en|de|a)\s*$/i,'').trim();
+    d = d.replace(/\b(ayer|hoy|bs\.?|bol[ií]vares|bolos|ves|usd|eur|cop|mxn|dolares|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de)\s+/i,'').replace(/\s+(por|en|de|a)\s*$/i,'').trim();
     const t = INC.test(norm(part)) ? 'ingreso' : 'gasto';
     const dt = new Date(+today.slice(0,4), +today.slice(5,7)-1, +today.slice(8,10) - (y ? 1 : 0));
     out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : 'Sin nombre', ...classify(d,R,t), f: ymd(dt)});

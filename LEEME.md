@@ -39,6 +39,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - **Fijos:** lo que se repite se anota una vez. Cuando toca, aparece en Inicio para confirmarlo; si ya se anotó a mano o por foto cerca de esa fecha, no se propone de nuevo. Se puede pausar un mes o cancelar de un mes en adelante.
 - **En todas las secciones:** gastos, ingresos, deudas, pagos, ahorros e inversiones se pueden llenar con una foto o a mano. Siempre se revisa antes de guardar.
 - **Metas:** ahorrar, invertir o pagar deudas en 1, 3, 6 o 12 meses. Cada mes se recalcula cuánto toca y se sugieren ajustes; las sugerencias se pueden ocultar.
+- **Bolívares:** cada gasto o ingreso puede ir en USD, en Bs o mixto (una parte en cada moneda), y los pagos de deudas o aportes en USD o Bs, con la tasa de su fecha (BCV, paralela o escrita a mano; fuente: DolarApi.com). Se guarda el monto original y la tasa, así lo viejo no cambia. Los resúmenes se ven juntos o por moneda.
 - **Colores:** azul, morado, verde o amarillo, en Ajustes.
 - **Repetidos:** lo que ya está registrado no se guarda dos veces. Si coincide el monto pero cambia un poco el nombre o la fecha, la app pregunta.
 

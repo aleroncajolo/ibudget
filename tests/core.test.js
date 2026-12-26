@@ -77,6 +77,17 @@ const TP = {...both, i1:{id:'i1',k:'tx',t:'ingreso',d:'Sueldo',c:'Sueldo',a:400,
 eq([tp.free,tp.usual,tp.short,tp.fix.ahorro,tp.tips.filter(t => t.cut).map(t => t.h)],[30,100,60,150,['Una idea: $60.00 menos en Restaurantes']],'si no alcanza, propone de dónde sacarlo');
 eq(C.targetPlan({...TP,set:{...TP.set,hush:['2026-03:t','2026-03:justo','2026-02:t3']}},'2026-03-10').tips.map(t => t.id).slice(0,2),['t3','cutRestaurantes'],'ocultar una sugerencia por este mes');
 eq(C.targetPlan({},'2026-03-10').tips,[],'sin metas no dice nada');
+// Dos monedas
+const RT = [['2026-12-18',940.77],['2026-12-21',947.4],['2026-12-23',948.97],['2026-12-28',949.22]];
+eq([C.rateAt(RT,'2026-12-20').r,C.rateAt(RT,'2026-12-25').f,C.rateAt(RT,'2026-12-28').r,C.rateAt(RT,'2026-12-01'),C.rateAt(RT,'2027-02-01'),C.rateAt(null,'2026-12-20')],[940.77,'2026-12-23',949.22,null,null,null],'tasa vigente ese día');
+eq([C.settings({}).cur2,C.settings({set:{cur:'COP'}}).cur2,C.settings({set:{cur2:'no'}}).cur2,C.settings({set:{cur2:'EUR'}}).cur2],['VES','','','EUR'],'segunda moneda');
+const W = (id,t,a,o,x) => ({id,k:'tx',t,a,d:id,c:'Mercado',f:'2026-12-10',...(o ? {o:{a:o,c:'VES',r:o/a,s:'oficial'}} : {}),...x}), BR = {s:W('s','ingreso',100), n:W('n','ingreso',50,47000), g:W('g','gasto',10,9400), h:W('h','gasto',30), v:{id:'v',k:'debt',n:'Visa',total:90,f:'2026-12-01'}, p:{id:'p',k:'move',rk:'debt',ref:'v',a:5,f:'2026-12-11',o:{a:4700,c:'VES',r:940,s:'oficial'}}}, bc = C.byCur(BR,'2026-12');
+eq([bc.a,bc.b,bc.bA],[{inc:100,exp:30,put:0,left:70},{inc:47000,exp:9400,put:4700,left:32900},{inc:50,exp:10,put:5,left:35}],'separado por moneda'); eq(C.r2(bc.a.left+bc.bA.left),C.month(BR,'2026-12').free,'las dos monedas suman lo disponible');
+const oc = C.onlyCur(BR,'2026-12','b'); eq([oc.tx.length,oc.cats.Mercado,oc.main.Mercado,C.onlyCur(BR,'2026-12','a').cats.Mercado,C.hasTwo(BR),C.byCur(BR,'2026-11').any],[2,9400,10,30,true,false],'solo bolívares');
+C.useRate(950); eq([C.settings({}).rate,C.settings({set:{src:'mano',rate:900}}).rate,BR.g.a],[950,900,10],'la tasa de hoy no toca lo anotado'); C.useRate(0);
+const mixt = t => C.parseText(t,{}).map(x => [x.d,x.a,x.two,x.t]);
+eq(mixt('sueldo 500 y 20000 bs'),[['Sueldo',500,false,'ingreso'],['Sueldo',20000,true,'ingreso']],'pago mixto escrito'); eq(mixt('mercado 3000 bs y 12 usd, café 5'),[['Mercado',3000,true,'gasto'],['Mercado',12,false,'gasto'],['Café',5,false,'gasto']],'mixto al revés');
+eq(mixt('café 5 y pan 1900 bs'),[['Café',5,false,'gasto'],['Pan',1900,true,'gasto']],'dos cosas distintas no son mixto'); eq(mixt('sueldo $500 + 20000 bolívares'),[['Sueldo',500,false,'ingreso'],['Sueldo',20000,true,'ingreso']],'mixto con +');
 const YR = {}; [['a',10,'2026-01-05'],['b',5.5,'2026-01-20'],['c',20,'2026-03-01'],['d',99,'2025-12-31']].forEach(([id,a,f]) => YR[id] = {id,k:'tx',t:'gasto',a,c:'Mercado',d:'x',f}); YR.e = {id:'e',k:'tx',t:'ingreso',a:500,c:'Sueldo',d:'x',f:'2026-01-01'};
 const yc = C.yearCats(YR,2026); eq([Object.keys(yc),yc.Mercado.months.slice(0,3),yc.Mercado.total,yc.Mercado.avg],[['Mercado'],[15.5,0,20],35.5,17.75],'categoría por mes y año'); eq([C.yearCats(YR,2025).Mercado.total,C.firstYear(YR)],[99,2025],'año anterior aparte');
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
