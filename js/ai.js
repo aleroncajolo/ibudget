@@ -7,10 +7,17 @@ export const getKey = () => localStorage.getItem(KEY) || '';
 // No sale en la copia de seguridad ni en la hoja. u = cuándo cambió; gana la más reciente, también al desactivarla.
 const AT = KEY + '.u', at = () => +localStorage.getItem(AT) || (getKey() ? 1 : 0);
 function keep(k, u) { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); localStorage.setItem(AT, u); }
-export const setKey = k => keep(k.trim(), Date.now());
+// Saca la clave de lo que se pegue: sola, entre comillas o dentro del comando de ejemplo de Google
+export function cleanKey(t) {
+  t = String(t || '').trim(); const m = /x-goog-api-key\s*:\s*["']?([\w.-]{20,})/i.exec(t) || /[?&]key=([\w.-]{20,})/i.exec(t) || /(?:^|[^\w.-])(AIza[\w-]{30,}|AQ\.[\w.-]{20,})/.exec(t);
+  if (m) return m[1]; const k = t.replace(/^["'`]+|["'`,;]+$/g,''); return /^[\w.-]{20,}$/.test(k) ? k : '';
+}
+export const setKey = k => keep(k ? cleanKey(k) : '', Date.now());
+// Arregla una clave guardada con texto de más antes de que la app la revisara
+export function fixKey() { const k = getKey(), c = cleanKey(k); if (!k || c === k) return false; keep(c, Date.now()); return true; }
 export const forgetKey = () => { localStorage.removeItem(KEY); localStorage.removeItem(AT); };
 export const packKey = () => at() ? {k:getKey(), u:at()} : undefined;
-export function mergeKey(r) { if (typeof r?.k !== 'string' || !(r.u > 0) || r.u < at() || r.k === getKey()) return false; keep(r.k, r.u); return true; }
+export function mergeKey(r) { if (typeof r?.k !== 'string' || !(r.u > 0) || r.u < at() || r.k === getKey()) return false; keep(r.k, r.u); fixKey(); return true; }
 
 async function shrink(file) {
   const url = URL.createObjectURL(file);
@@ -24,25 +31,35 @@ async function shrink(file) {
 }
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 
-async function call(model, body) {
-  const r = await fetch(`${API}models/${model}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':getKey()}, body:JSON.stringify(body)});
+// key:true = el problema es la clave, así que la app ofrece cambiarla
+function why(status, e) {
+  const m = e?.message || '', r = (e?.details || []).map(d => d.reason).join(' '), bad = t => ({key:true, t});
+  if (/leaked/i.test(m)) return bad(L('Google bloqueó esta clave porque se compartió en algún sitio público. Crea una nueva en Google AI Studio.','Google blocked this key because it was shared somewhere public. Create a new one in Google AI Studio.'));
+  if (/expired/i.test(m)) return bad(L('Esta clave venció. Crea una nueva en Google AI Studio.','This key has expired. Create a new one in Google AI Studio.'));
+  if (/API_KEY_INVALID/.test(r) || status === 401 || status === 400 && /api key/i.test(m)) return bad(L('Google no reconoce esta clave. Cópiala otra vez en Google AI Studio, con el botón de copiar.','Google doesn’t recognize this key. Copy it again in Google AI Studio, using the copy button.'));
+  if (/location/i.test(m)) return {t:L('Google no ofrece Gemini en el lugar desde donde te conectas.','Google doesn’t offer Gemini where you’re connecting from.')};
+  if (status === 403) return bad(L('Esta clave no tiene permiso para usar Gemini. Crea una nueva en Google AI Studio.','This key isn’t allowed to use Gemini. Create a new one in Google AI Studio.'));
+  if (status === 429) return {t:L('Llegaste al límite gratis de Gemini por ahora. Espera un momento y vuelve a intentar.','You’ve hit Gemini’s free limit for now. Wait a moment and try again.')};
+  return {t:status >= 500 ? L('Gemini está ocupado. Intenta otra vez en un momento.','Gemini is busy. Try again in a moment.') : L('Gemini no pudo responder. Intenta otra vez.','Gemini couldn’t answer. Try again.')};
+}
+async function call(model, body, key = getKey()) {
+  const r = await fetch(`${API}models/${model}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body:JSON.stringify(body)});
   if (r.ok) return r.json();
-  const e = await r.json().catch(() => ({})), err = new Error(
-    r.status === 429 ? L('Llegaste al límite gratis de Gemini por ahora. Espera un momento y vuelve a intentar.','You’ve hit Gemini’s free limit for now. Wait a moment and try again.') :
-    r.status === 400 && /key/i.test(e.error?.message || '') || r.status === 401 || r.status === 403 ? L('Gemini no aceptó la clave. Revísala en Ajustes.','Gemini didn’t accept the key. Check it in Settings.') :
-    r.status >= 500 ? L('Gemini está ocupado. Intenta otra vez en un momento.','Gemini is busy. Try again in a moment.') : L('Gemini no pudo responder. Intenta otra vez.','Gemini couldn’t answer. Try again.'));
-  err.status = r.status; throw err;
+  const w = why(r.status, (await r.json().catch(() => ({}))).error), err = new Error(w.t); err.status = r.status; err.key = w.key; throw err;
 }
 // Si el nombre del modelo cambia, busca otro "flash" que la clave pueda usar.
-async function otherModel() {
-  const r = await fetch(API + 'models?pageSize=200', {headers:{'x-goog-api-key':getKey()}}); if (!r.ok) return null;
+async function otherModel(key = getKey()) {
+  const r = await fetch(API + 'models?pageSize=200', {headers:{'x-goog-api-key':key}}); if (!r.ok) return null;
   const l = ((await r.json()).models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace('models/',''));
   return l.filter(n => /flash/.test(n) && !/image|tts|audio|live|embed/.test(n)).sort().pop() || null;
 }
-
-async function send(body) {
-  try { return await call('gemini-flash-latest', body); }
-  catch (e) { const m = e.status === 404 && await otherModel(); if (!m) throw e; return call(m, body); }
+async function send(body, key) {
+  try { return await call('gemini-flash-latest', body, key); }
+  catch (e) { const m = e.status === 404 && await otherModel(key); if (!m) throw e; return call(m, body, key); }
+}
+// Prueba real antes de guardarla. Con el límite gratis agotado la clave igual sirve.
+export async function tryKey(key) {
+  try { await send({contents:[{role:'user', parts:[{text:'Say ok'}]}], generationConfig:{maxOutputTokens:20}}, key); } catch (e) { if (e.status !== 429) throw e; }
 }
 // Asesor: responde con el resumen de la persona. log = [{me:true|false, t}]
 export async function advise(log, R) {

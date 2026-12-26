@@ -140,4 +140,8 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
   let t = C.targetState(R,x,'2026-12-25'); eq([t.s,t.done,t.left,t.next],['proxima',10000,12000,1000],'valor: antes de empezar');
   R.m = {id:'m',k:'move',rk:'inv',ref:'i',a:500,f:'2027-01-05',u:1}; t = C.targetState(R,x,'2027-01-10'); eq([t.s,t.done,t.left,t.quota,t.need,t.mine],['bien',10500,11500,1000,500,500],'valor: con un aporte');
   R.v2 = {id:'v2',k:'val',ref:'i',a:22100,f:'2027-03-02',u:1}; t = C.targetState(R,x,'2027-03-10'); eq([t.s,t.done,t.left],['lograda',22100,0],'valor: lograda con el crecimiento'); eq(C.targetName(R,x),'Inversión · valor a diciembre 2027','valor: nombre'); }
+// Clave de la IA: se encuentra aunque peguen el comando completo
+{ const {cleanKey} = await import('../js/ai.js'), k = 'AIza' + 'x'.repeat(35), k2 = 'AQ.' + 'y_-1'.repeat(10);
+  eq([k,` "${k}" `,`curl "https://g.com/v1beta/models/m:generateContent" -H 'Content-Type: application/json' -H 'X-goog-api-key: ${k2}' -X POST -d '{}'`,`https://g.com/x?key=${k}&a=1`,`mi clave es ${k}`].map(cleanKey),[k,k,k2,k,k],'clave encontrada');
+  eq(['','hola que tal como estas hoy','curl -H "x-goog-api-key: $GEMINI_API_KEY"','abc'].map(cleanKey),['','','',''],'sin clave'); }
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');
