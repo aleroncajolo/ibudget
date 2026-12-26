@@ -32,12 +32,13 @@ Necesita que la app ya tenga su enlace publicado.
 
 Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece la carpeta "ibudget" con la hoja "Mis finanzas" y el archivo de datos. La app solo ve lo que ella misma creó.
 
-## Fotos
+## Fotos y archivos
 
+- **Qué se puede subir:** fotos, PDF, Excel (.xlsx), CSV, Word (.docx), texto y OFX/QFX del banco. Hasta 14 MB y 500 líneas a la vez (`js/files.js`). Todo menos el PDF se abre sin IA; el PDF la necesita.
 - **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
-- **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes una sola vez. Con Drive conectado llega a sus demás aparatos (va en `ibudget-datos.json`, privado de cada persona). Las fotos se envían a Google.
+- **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes una sola vez. Con Drive conectado llega a sus demás aparatos (va en `ibudget-datos.json`, privado de cada persona). Lo que se sube se envía a Google.
 - **Fijos:** lo que se repite se anota una vez. Cuando toca, aparece en Inicio para confirmarlo; si ya se anotó a mano o por foto cerca de esa fecha, no se propone de nuevo. Se puede pausar un mes o cancelar de un mes en adelante.
-- **En todas las secciones:** gastos, ingresos, deudas, pagos, ahorros e inversiones se pueden llenar con una foto o a mano. Siempre se revisa antes de guardar.
+- **En todas las secciones:** gastos, ingresos, deudas, pagos, ahorros e inversiones se pueden llenar con una foto, un archivo o a mano. Siempre se revisa antes de guardar.
 - **Metas:** ahorrar, invertir o pagar deudas en 1, 3, 6 o 12 meses. Cada mes se recalcula cuánto toca y se sugieren ajustes; las sugerencias se pueden ocultar.
 - **Bolívares:** cada gasto o ingreso puede ir en USD, en Bs o mixto (una parte en cada moneda), y los pagos de deudas o aportes en USD o Bs, con la tasa de su fecha (BCV, paralela o escrita a mano; fuente: DolarApi.com). Se guarda el monto original y la tasa, así lo viejo no cambia. Los resúmenes se ven juntos o por moneda.
 - **Dinero que se compensa:** lo que te devuelven, lo que pagas por alguien o lo que cambia de cuenta se anota sin contar como ingreso ni gasto. Al subir capturas del banco, la app pregunta qué fue cada transferencia, avisa si dos montos se compensan, permite dividir un monto en dos y recuerda la respuesta.
@@ -51,7 +52,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 
 - `js/core.js` datos, cálculos, categorías y recomendaciones
 - `js/xlsx.js` la hoja de cálculo
-- `js/ai.js` lectura de fotos · `js/drive.js` sincronización · `js/app.js` pantallas
+- `js/ai.js` lectura con IA · `js/files.js` archivos · `js/drive.js` sincronización · `js/app.js` pantallas
 - `style.css` diseño, del teléfono hacia la compu
 - Al publicar cambios grandes, sube el número `V` en `sw.js`.
 

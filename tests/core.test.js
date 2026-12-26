@@ -144,4 +144,19 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
 { const {cleanKey} = await import('../js/ai.js'), k = 'AIza' + 'x'.repeat(35), k2 = 'AQ.' + 'y_-1'.repeat(10);
   eq([k,` "${k}" `,`curl "https://g.com/v1beta/models/m:generateContent" -H 'Content-Type: application/json' -H 'X-goog-api-key: ${k2}' -X POST -d '{}'`,`https://g.com/x?key=${k}&a=1`,`mi clave es ${k}`].map(cleanKey),[k,k,k2,k,k],'clave encontrada');
   eq(['','hola que tal como estas hoy','curl -H "x-goog-api-key: $GEMINI_API_KEY"','abc'].map(cleanKey),['','','',''],'sin clave'); }
+// Archivos del banco
+{ const F = await import('../js/files.js'), T = '2026-12-25', S = {set:{...C.DEFAULTS,cur:'USD',cur2:'VES'}}, tx = (t, r = S) => F.tableTx(F.csvRows(t), r, T)?.map(x => [x.t,x.a,x.d,x.f,x.two]);
+  eq(tx('Date,Description,Amount,Balance\n12/24/2026,"Coffee, big",-4.50,"1,000.00"\n12/03/2026,PAYROLL,"1,500.00","1,004.50"\n'),[['gasto',4.5,'Coffee, big','2026-12-24',false],['ingreso',1500,'PAYROLL','2026-12-03',false]],'csv con signo, mes primero');
+  eq(tx('Cuenta;;;;\nFecha;Descripción;Débito;Crédito;Saldo\n24/12/2026;Mercado;1.234,56;;10,00\n03/12/2026;Abono;;20,00;30,00\n'),[['gasto',1234.56,'Mercado','2026-12-24',false],['ingreso',20,'Abono','2026-12-03',false]],'csv débito y crédito, día primero');
+  eq(tx('Transaction Date,Post Date,Description,Category,Type,Amount\n12/20/2026,12/21/2026,UBER,Travel,Sale,12.00\n12/19/2026,12/20/2026,Payment Thank You,,Payment,-300.00\n12/18/2026,12/19/2026,NETFLIX,Fun,Sale,15.00').map(x => x.slice(0,2)),[['gasto',12],['ingreso',300],['gasto',15]],'tarjeta');
+  eq(tx('Date,Description,Type,Amount\n12/20/2026,UBER,Sale,-12.00\n12/21/2026,LIDL,Sale,-8.00\n12/19/2026,Payment Thank You,Payment,300.00').map(x => x.slice(0,2)),[['gasto',12],['gasto',8],['ingreso',300]],'tarjeta con compras en negativo');
+  eq(tx('Date,Description,Type,Amount\n12/20/2026,UBER,Debit,12.00\n12/21/2026,ACME,Credit,8.00').map(x => x.slice(0,2)),[['gasto',12],['ingreso',8]],'columna débito o crédito');
+  eq(tx('Date,Name,Amount\n2026-12-01,A,(5.00)\n2026-12-02,B,7.00\nTotal,,2.00').map(x => x.slice(0,2)),[['gasto',5],['ingreso',7]],'paréntesis y total');
+  eq(tx('Fecha\tConcepto\tMonto Bs\n01/12/2026\tFarmacia\t-500,00\n02/12/2026\tPan\t-100,00')[0],['gasto',500,'Farmacia','2026-12-01',true],'bolívares');
+  eq(tx('Name,Phone\nAna,555\nLuis,444'),undefined,'sin columnas de dinero'); eq(F.csvRows('hola que tal'),null,'texto suelto');
+  eq(['Dec 24, 2026','24-dic-26','24 de diciembre de 2026','20261224'].map(F.dateCol([],T)),Array(4).fill('2026-12-24'),'fechas con nombre');
+  eq(F.ofxRows('<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261224120000<TRNAMT>-9.99<NAME>Spotify &amp; co</STMTTRN>')[1],['2026-12-24','Spotify & co','-9.99'],'ofx');
+  eq(F.htmlRows('<table><tr><th>Date</th><th>Amount</th></tr><tr><td>1</td><td><b>2</b></td></tr></table>'),[['Date','Amount'],['1','2']],'html con extensión xls');
+  eq(F.sheetRows('<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" s="1"><v>46380</v></c><c r="B2" s="0"/><c r="C2"><v>12.300000000000001</v></c></row>','<si><t>Date</t></si><si><r><t>Am</t></r><r><t xml:space="preserve">ount</t></r></si>','<cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs>'),[['Date','','Amount'],['2026-12-24','','12.3']],'excel');
+  const many = ['Date,Description,Amount',...Array.from({length:200},(_,i) => `12/24/2026,Item ${i},-1`)].join('\n'), ch = F.chunks({rows:F.csvRows(many)}); eq([ch.length, ch.every(x => x.startsWith('Date | Description')), ch.join('\n').match(/Item \d+/g).length, /2026-12-24 \| Item 0 /.test(ch[0])],[3,true,200,true],'por partes sin perder líneas'); }
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');

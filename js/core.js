@@ -139,7 +139,7 @@ export function events(R, only = '') {
   if (!only || only === 'tx') for (const x of live(R,'paso')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:tr(x.c), a:pasoA(x) || x.a, c:'repeat', plain:!PASO[x.c]});
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
     add(s, {...o, t:1}, o.n, s === 'debt' ? L('Deuda anotada','Debt added') : s === 'goal' ? L('Ahorro creado','Savings started') : L('Inversión anotada','Investment added'), s === 'debt' ? o.total : o.base || 0, {plain:1});
-    if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? L('Valor con foto','Value from photo') : L('Valor a mano','Value typed in') : x.a < 0 ? L('Retiro','Withdrawal') : L('Aporte','Money added'), x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
+    if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? L('Valor con foto o archivo','Value from photo or file') : L('Valor a mano','Value typed in') : x.a < 0 ? L('Retiro','Withdrawal') : L('Aporte','Money added'), x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
     for (const x of s === 'debt' && only ? debtMoves(R,o) : moves(R,o.id)) add(s, x, x.tx ? `${x.d} · ${o.n}` : o.n, s === 'debt' ? (x.cargo ? L('Compra nueva','New charge') : L('Pago','Payment')) : x.a < 0 ? L('Dinero sacado','Money taken out') : L('Dinero apartado','Money set aside'), s === 'debt' && !x.cargo ? -x.a : x.a);
   }
   return out.sort((a,b) => a.f === b.f ? b.t - a.t : a.f < b.f ? 1 : -1);
