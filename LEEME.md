@@ -43,6 +43,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - **Dinero que se compensa:** lo que te devuelven, lo que pagas por alguien o lo que cambia de cuenta se anota sin contar como ingreso ni gasto. Al subir capturas del banco, la app pregunta qué fue cada transferencia, avisa si dos montos se compensan, permite dividir un monto en dos y recuerda la respuesta.
 - **Primeros pasos:** quien empieza ve todo en cero y una guía de cinco pasos (conectar Drive y la IA, ingreso, gasto, fijos, deudas o ahorros). Se puede ocultar y desaparece sola.
 - **Tarjetas de crédito:** al marcar una deuda como tarjeta, cada gasto puede decir con qué se pagó. La compra cuenta como gasto y sube la deuda; el pago la baja sin restarse otra vez.
+- **Idioma:** inglés de entrada; español desde Ajustes o la bienvenida. Cada texto lleva los dos: `L('español','english')` en `js/lang.js`. Los datos se guardan igual en ambos.
 - **Colores:** azul, morado, verde o amarillo, en Ajustes.
 - **Repetidos:** lo que ya está registrado no se guarda dos veces. Si coincide el monto pero cambia un poco el nombre o la fecha, la app pregunta.
 

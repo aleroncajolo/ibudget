@@ -19,17 +19,18 @@
 //            el avance no se guarda: sale de los 'move' del periodo
 //   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
+import {L, EN, tr} from './lang.js';
 export const CATS = {
-  'Mercado': ['mercado','super','automercado','bodegon','bodega','carniceria','panaderia','fruteria','verduras','walmart','costco','aldi','lidl','publix','central madeirense','excelsior','gama','plaza','farmatodo mercado','groceries'],
-  'Restaurantes': ['restaurante','restaurant','cafe','coffee','starbucks','mcdonald','burger','pizza','sushi','almuerzo','cena','desayuno','arepa','arepera','helado','bar','comida','pedidosya','rappi','ubereats','uber eats','doordash','yummy','bakery','empanada'],
-  'Transporte': ['uber','taxi','gasolina','gas','metro','bus','estacionamiento','parking','peaje','ridery','cabify','lyft','didi','shell','avion','vuelo','pasaje','mecanico','caucho'],
-  'Casa': ['alquiler','renta','condominio','hipoteca','mueble','ferreteria','ikea','limpieza','home depot','plomero'],
-  'Servicios': ['luz','agua','internet','telefono','electricidad','cantv','movistar','digitel','movilnet','inter','netuno','gas natural','recarga','seguro','corpoelec'],
-  'Salud': ['farmacia','farmatodo','locatel','medico','doctor','clinica','medicina','odontologo','dentista','psicologo','terapia','laboratorio','gym','gimnasio','farmahorro'],
-  'Compras': ['amazon','shein','zara','ropa','zapatos','temu','tienda','mercado libre','mercadolibre','apple store','maquillaje','sephora','regalo','peluqueria','unas'],
-  'Entretenimiento': ['cine','concierto','fiesta','teatro','juego','steam','evento','entrada','playa','hotel','viaje','airbnb'],
-  'Suscripciones': ['netflix','spotify','hbo','disney','icloud','prime','youtube','chatgpt','claude','canva','capcut','google one','suscripcion','adobe','notion'],
-  'Educación': ['curso','universidad','colegio','libro','matricula','udemy','clase','escuela'],
+  'Mercado': ['mercado','super','automercado','bodegon','bodega','carniceria','panaderia','fruteria','verduras','walmart','costco','aldi','lidl','publix','central madeirense','excelsior','gama','plaza','farmatodo mercado','groceries','grocery','supermarket','whole foods','trader joe','bakery items'],
+  'Restaurantes': ['restaurante','restaurant','cafe','coffee','starbucks','mcdonald','burger','pizza','sushi','almuerzo','cena','desayuno','arepa','arepera','helado','bar','comida','pedidosya','rappi','ubereats','uber eats','doordash','yummy','bakery','empanada','lunch','dinner','breakfast','ice cream','food','snack','takeout'],
+  'Transporte': ['uber','taxi','gasolina','gas','metro','bus','estacionamiento','parking','peaje','ridery','cabify','lyft','didi','shell','avion','vuelo','pasaje','mecanico','caucho','flight','train','toll','car wash','mechanic'],
+  'Casa': ['alquiler','renta','condominio','hipoteca','mueble','ferreteria','ikea','limpieza','home depot','plomero','rent','mortgage','furniture','cleaning','plumber'],
+  'Servicios': ['luz','agua','internet','telefono','electricidad','cantv','movistar','digitel','movilnet','inter','netuno','gas natural','recarga','seguro','corpoelec','electricity','electric bill','water bill','phone','phone bill','insurance','wifi'],
+  'Salud': ['farmacia','farmatodo','locatel','medico','doctor','clinica','medicina','odontologo','dentista','psicologo','terapia','laboratorio','gym','gimnasio','farmahorro','pharmacy','doctor visit','dentist','therapy','medicine','clinic','cvs','walgreens'],
+  'Compras': ['amazon','shein','zara','ropa','zapatos','temu','tienda','mercado libre','mercadolibre','apple store','maquillaje','sephora','regalo','peluqueria','unas','clothes','shoes','makeup','gift','haircut','nails','target'],
+  'Entretenimiento': ['cine','concierto','fiesta','teatro','juego','steam','evento','entrada','playa','hotel','viaje','airbnb','movies','concert','party','game','beach','trip','theater'],
+  'Suscripciones': ['netflix','spotify','hbo','disney','icloud','prime','youtube','chatgpt','claude','canva','capcut','google one','suscripcion','adobe','notion','subscription'],
+  'Educación': ['curso','universidad','colegio','libro','matricula','udemy','clase','escuela','course','university','school','book','tuition','class'],
   'Otros': []
 };
 export const INCATS = ['Sueldo','Trabajos extra','Ventas','Regalos','Otros ingresos'];
@@ -37,7 +38,7 @@ export const INCATS = ['Sueldo','Trabajos extra','Ventas','Regalos','Otros ingre
 export const PASO = {'Me devolvieron':1,'Era para otra persona':1,'Pagué por alguien':-1,'Compra devuelta':-1,'Entre mis cuentas':0};
 export const pasoA = x => r2((PASO[x.c] ?? 0) * x.a);
 export const SYM = {USD:'$',EUR:'€',VES:'Bs ',COP:'$',MXN:'$',ARS:'$',CLP:'$',PEN:'S/ ',BRL:'R$ ',GBP:'£',DOP:'RD$ '};
-export const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+export const MONTHS = L(['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],['January','February','March','April','May','June','July','August','September','October','November','December']);
 
 const p2 = n => String(n).padStart(2,'0');
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
@@ -45,7 +46,7 @@ export const ym = f => f.slice(0,7);
 export const daysIn = m => new Date(+m.slice(0,4), +m.slice(5,7), 0).getDate();
 export const addM = (m, n) => ymd(new Date(+m.slice(0,4), +m.slice(5,7)-1+n, 1)).slice(0,7);
 export const mName = (m, yr) => MONTHS[+m.slice(5,7)-1] + (yr ? ' ' + m.slice(0,4) : '');
-export const dName = f => `${+f.slice(8,10)} ${mName(f).slice(0,3)}`;
+export const dName = f => L(`${+f.slice(8,10)} ${mName(f).slice(0,3)}`, `${mName(f).slice(0,3)} ${+f.slice(8,10)}`);
 export const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
 export const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -119,12 +120,12 @@ export const invLast = (R, i) => live(R,'val').filter(x => x.ref === i.id).sort(
 // Todo lo que ha pasado, de lo más nuevo a lo más viejo. only: '' | 'tx' | 'debt' | 'goal' | 'inv'
 export function events(R, only = '') {
   const out = [], add = (s, x, h, p, a, o) => out.push({s, id:x.id, f:x.f, t:x.t > 0 ? x.t : x.u || 0, h, p, a, ...o});
-  if (!only || only === 'tx') for (const x of live(R,'tx')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:x.t === 'ingreso' ? x.a : -x.a, c:x.t === 'ingreso' ? 'plus' : x.c});
-  if (!only || only === 'tx') for (const x of live(R,'paso')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:pasoA(x) || x.a, c:'repeat', plain:!PASO[x.c]});
+  if (!only || only === 'tx') for (const x of live(R,'tx')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:tr(x.c), a:x.t === 'ingreso' ? x.a : -x.a, c:x.t === 'ingreso' ? 'plus' : x.c});
+  if (!only || only === 'tx') for (const x of live(R,'paso')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:tr(x.c), a:pasoA(x) || x.a, c:'repeat', plain:!PASO[x.c]});
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
-    add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Ahorro creado' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
-    if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? 'Valor con foto' : 'Valor a mano' : x.a < 0 ? 'Retiro' : 'Aporte', x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
-    for (const x of s === 'debt' && only ? debtMoves(R,o) : moves(R,o.id)) add(s, x, x.tx ? `${x.d} · ${o.n}` : o.n, s === 'debt' ? (x.cargo ? 'Compra nueva' : 'Pago') : x.a < 0 ? 'Dinero sacado' : 'Dinero apartado', s === 'debt' && !x.cargo ? -x.a : x.a);
+    add(s, {...o, t:1}, o.n, s === 'debt' ? L('Deuda anotada','Debt added') : s === 'goal' ? L('Ahorro creado','Savings started') : L('Inversión anotada','Investment added'), s === 'debt' ? o.total : o.base || 0, {plain:1});
+    if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? L('Valor con foto','Value from photo') : L('Valor a mano','Value typed in') : x.a < 0 ? L('Retiro','Withdrawal') : L('Aporte','Money added'), x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
+    for (const x of s === 'debt' && only ? debtMoves(R,o) : moves(R,o.id)) add(s, x, x.tx ? `${x.d} · ${o.n}` : o.n, s === 'debt' ? (x.cargo ? L('Compra nueva','New charge') : L('Pago','Payment')) : x.a < 0 ? L('Dinero sacado','Money taken out') : L('Dinero apartado','Money set aside'), s === 'debt' && !x.cargo ? -x.a : x.a);
   }
   return out.sort((a,b) => a.f === b.f ? b.t - a.t : a.f < b.f ? 1 : -1);
 }
@@ -193,7 +194,7 @@ export function yearCats(R, y) {
 export const firstYear = R => Math.min(+ymd().slice(0,4), ...live(R,'tx').map(x => +x.f.slice(0,4)));
 
 // ---------- fijos: lo que se repite ----------
-export const CADA = [['1','Cada mes'],['quincena','Cada quincena'],['semana','Cada semana'],['2','Cada 2 meses'],['3','Cada 3 meses'],['6','Cada 6 meses'],['12','Cada año']];
+export const CADA = [['1',L('Cada mes','Every month')],['quincena',L('Cada quincena','Twice a month')],['semana',L('Cada semana','Every week')],['2',L('Cada 2 meses','Every 2 months')],['3',L('Cada 3 meses','Every 3 months')],['6',L('Cada 6 meses','Every 6 months')],['12',L('Cada año','Every year')]];
 const plusD = (f, n) => ymd(new Date(+f.slice(0,4), +f.slice(5,7)-1, +f.slice(8,10)+n));
 export function nextDate(f, cada, dia) {
   const m = ym(f), d = +f.slice(8,10), last = daysIn(m);
@@ -238,8 +239,8 @@ export function fixIdeas(R, now = ymd()) {
 }
 
 // ---------- metas por periodo ----------
-export const PERIODOS = [[1,'Mensual'],[3,'Trimestral'],[6,'6 meses'],[12,'Anual']];
-const TIPO = {goal:['Ahorro','Aparta'], inv:['Inversión','Invierte'], debt:['Pago de deudas','Paga']};
+export const PERIODOS = [[1,L('Mensual','Monthly')],[3,L('Trimestral','Quarterly')],[6,L('6 meses','6 months')],[12,L('Anual','Yearly')]];
+const TIPO = {goal:[L('Ahorro','Savings'),L('Aparta','Set aside')], inv:[L('Inversión','Investments'),L('Invierte','Invest')], debt:[L('Pago de deudas','Debt payments'),L('Paga','Pay')]};
 const mDiff = (a, b) => (+b.slice(0,4) - +a.slice(0,4))*12 + +b.slice(5,7) - +a.slice(5,7);
 const cents = v => r2(Math.ceil(Math.max(0,v)*100 - 1e-6)/100);
 export const targetName = (R, x) => `${x.ref && R[x.ref] ? R[x.ref].n : TIPO[x.tipo][0]} · ${(PERIODOS.find(p => p[0] === x.meses) || PERIODOS[3])[1].toLowerCase()}`;
@@ -289,20 +290,20 @@ export function targetPlan(R, now = ymd()) {
   const hush = S.hush || [], add = (id, i, h, p, o) => hush.includes(`${ym(now)}:${id}`) || out.push({id, i, h, p, ...o});
   for (const t of on) {
     const nm = targetName(R,t.x), id = t.x.id, v = TIPO[t.x.tipo][1].toLowerCase();
-    if (t.s === 'cierre') add(id,'clock',`${nm}: ${t.days ? t.days === 1 ? 'queda 1 día' : `quedan ${t.days} días` : 'termina hoy'}`,`Faltan ${$(t.left)}. Si puedes, es buen momento para completarla.`);
-    else if (t.s === 'atras') add(id,'flag',`${nm}: un poco por debajo de lo previsto`,t.need ? `Si puedes, ${v} ${$(t.need)} más este mes. Con ${$(t.quota)} al mes llegas a tiempo.` : `Este mes ya cumpliste. Con ${$(t.next)} al mes llegas a tiempo.`);
-    else if (t.s === 'adelante') add(id,'check',`${nm}: vas ${$(t.gap)} adelante`,t.next ? `Desde el próximo mes te basta con ${$(t.next)}.` : 'Ya casi llegas.');
+    if (t.s === 'cierre') add(id,'clock',`${nm}: ${t.days ? t.days === 1 ? L('queda 1 día','1 day left') : L(`quedan ${t.days} días`,`${t.days} days left`) : L('termina hoy','ends today')}`,L(`Faltan ${$(t.left)}. Si puedes, es buen momento para completarla.`,`${$(t.left)} to go. If you can, it’s a good time to finish it.`));
+    else if (t.s === 'atras') add(id,'flag',L(`${nm}: un poco por debajo de lo previsto`,`${nm}: a little behind plan`),t.need ? L(`Si puedes, ${v} ${$(t.need)} más este mes. Con ${$(t.quota)} al mes llegas a tiempo.`,`If you can, ${v} ${$(t.need)} more this month. At ${$(t.quota)} a month you’ll get there on time.`) : L(`Este mes ya cumpliste. Con ${$(t.next)} al mes llegas a tiempo.`,`You’re done for this month. At ${$(t.next)} a month you’ll get there on time.`));
+    else if (t.s === 'adelante') add(id,'check',L(`${nm}: vas ${$(t.gap)} adelante`,`${nm}: you’re ${$(t.gap)} ahead`),t.next ? L(`Desde el próximo mes te basta con ${$(t.next)}.`,`From next month, ${$(t.next)} is enough.`) : L('Ya casi llegas.','You’re almost there.'));
   }
-  if (need && !cur.inc) add('ingreso','plus',`Agrega tu ingreso de ${mName(ym(now))}`,'Así te digo si te alcanza para tus metas.',{go:'plan'});
+  if (need && !cur.inc) add('ingreso','plus',L(`Agrega tu ingreso de ${mName(ym(now))}`,`Add your ${mName(ym(now))} income`),L('Así te digo si te alcanza para tus metas.','Then I can tell you if it covers your goals.'),{go:'plan'});
   else if (short > 0) {
     let got = 0; const cuts = []; for (const c of cutIdeas(R,now)) if (got < short) { got += c.save; cuts.push(c); }
-    if (need > free) add('justo','flag','Este mes viene justo',`Después de cuotas y fijos te quedan ${$(Math.max(0,free))}, y tus metas piden ${$(need)}.`);
-    else add('justo','flag','Tus metas van un poco altas',`Piden ${$(quota)} al mes y sueles tener ${$(Math.max(0,usual))} libres.`);
-    for (const c of cuts) add('cut'+c.c,c.c,`Una idea: ${$(c.save)} menos en ${c.c}`,`Sueles gastar unos ${$(c.avg)} al mes. Sería un 20% menos.`,{cut:1});
-    if (got < short) add('ajuste','repeat','O ajusta la meta','Darle más tiempo o bajar el monto también funciona.');
-  } else if (need) add('alcanza','check','Te alcanza este mes',`Después de cuotas, fijos y metas te quedan ${$(r2(free-need))}.`);
+    if (need > free) add('justo','flag',L('Este mes viene justo','This month looks tight'),L(`Después de cuotas y fijos te quedan ${$(Math.max(0,free))}, y tus metas piden ${$(need)}.`,`After payments and bills you have ${$(Math.max(0,free))} left, and your goals ask for ${$(need)}.`));
+    else add('justo','flag',L('Tus metas van un poco altas','Your goals are a little high'),L(`Piden ${$(quota)} al mes y sueles tener ${$(Math.max(0,usual))} libres.`,`They ask for ${$(quota)} a month and you usually have ${$(Math.max(0,usual))} free.`));
+    for (const c of cuts) add('cut'+c.c,c.c,L(`Una idea: ${$(c.save)} menos en ${c.c}`,`One idea: ${$(c.save)} less on ${tr(c.c)}`),L(`Sueles gastar unos ${$(c.avg)} al mes. Sería un 20% menos.`,`You usually spend about ${$(c.avg)} a month. That’s 20% less.`),{cut:1});
+    if (got < short) add('ajuste','repeat',L('O ajusta la meta','Or adjust the goal'),L('Darle más tiempo o bajar el monto también funciona.','More time or a smaller amount works too.'));
+  } else if (need) add('alcanza','check',L('Te alcanza este mes','This month covers it'),L(`Después de cuotas, fijos y metas te quedan ${$(r2(free-need))}.`,`After payments, bills and goals you have ${$(r2(free-need))} left.`));
   const extra = cur.tx.filter(x => x.t === 'ingreso' && x.c !== 'Sueldo').sort((a,b) => b.a - a.a)[0], late = on.find(t => t.s === 'atras');
-  if (late && extra && need <= free) { const v = Math.min(extra.a, free, late.left, r2(Math.max(-late.gap, late.need))); if (v > 0) add('extra','plus',`¿Y si usas parte de ${extra.d}?`,`Te entraron ${$(extra.a)} extra. Hasta ${$(v)} te acercarían a tu meta.`); }
+  if (late && extra && need <= free) { const v = Math.min(extra.a, free, late.left, r2(Math.max(-late.gap, late.need))); if (v > 0) add('extra','plus',L(`¿Y si usas parte de ${extra.d}?`,`What about using part of ${extra.d}?`),L(`Te entraron ${$(extra.a)} extra. Hasta ${$(v)} te acercarían a tu meta.`,`You got ${$(extra.a)} extra. Up to ${$(v)} would bring you closer to your goal.`)); }
   const pl = S.plan || {}, set = !!(pl.ahorro || pl.inversion || Object.keys(S.budgets||{}).length);
   const fix = set && (T.goal.quota > (pl.ahorro||0) || T.inv.quota > (pl.inversion||0)) ? {ahorro:Math.max(pl.ahorro||0,T.goal.quota), inversion:Math.max(pl.inversion||0,T.inv.quota)} : null;
   return {list:l, on, T, need, quota, free, usual, short, tips:out, fix};
@@ -318,30 +319,30 @@ export function classify(desc, R = {}, t = 'gasto') {
   // Primero lo que la persona ya corrigió antes
   const past = live(R,'tx').filter(x => x.t === t && norm(x.d) === n).sort((a,b) => b.u - a.u)[0];
   if (past) return ok(past.c);
-  if (t === 'ingreso') return ok(/sueldo|salario|quincena|nomina|payroll/.test(n) ? 'Sueldo' : /venta|vendi/.test(n) ? 'Ventas' : /freelance|proyecto|cliente|extra/.test(n) ? 'Trabajos extra' : 'Otros ingresos');
+  if (t === 'ingreso') return ok(/sueldo|salario|quincena|nomina|payroll|salary|paycheck|wage/.test(n) ? 'Sueldo' : /venta|vendi|\bsale\b|\bsold\b/.test(n) ? 'Ventas' : /freelance|proyecto|cliente|extra|project|client|side/.test(n) ? 'Trabajos extra' : 'Otros ingresos');
   let best = '', cat = 'Otros';
   for (const [c, ws] of Object.entries(CATS)) for (const w of ws) if (w.length > best.length && word(n, w)) { best = w; cat = c; }
   return {c:cat, sure:!!best};
 }
-const INC = /\b(sueldo|salario|quincena|nomina|cobre|me pagaron|ingreso|deposito|vendi|venta)\b/;
+const INC = /\b(sueldo|salario|quincena|nomina|cobre|me pagaron|ingreso|deposito|vendi|venta|salary|paycheck|payroll|wages|got paid|income|deposit|sold)\b/;
 // "café 5, uber 12.30 ayer, mercado 80" → tres movimientos
 export function parseText(text, R = {}, today = ymd()) {
   const S = settings(R), out = [];
   // "sueldo 500 y 20000 bs" = un pago mixto: dos partes con el mismo nombre
-  const bs = '(?:bs\\.?|bolivares|bolívares|bolos|ves)', us = '(?:\\$|usd|dolares|dólares)', n = '\\d[\\d.,]*', join = '\\s*(?:y|\\+|más|mas)\\s*';
+  const bs = '(?:bs\\.?|bolivares|bolívares|bolos|ves|bolivars)', us = '(?:\\$|usd|dolares|dólares|dollars)', n = '\\d[\\d.,]*', join = '\\s*(?:y|and|\\+|más|mas|plus)\\s*';
   if (S.cur2 === 'VES') text = String(text).replace(new RegExp(`([^\\n;,\\d$]*?)(\\$?\\s*${n})\\s*${us}?${join}(${n})\\s*${bs}(?![a-z])`,'gi'), (_, d, a, b) => `${d} ${a}\n${d} ${b} bs\n`).replace(new RegExp(`([^\\n;,\\d$]*?)(${n})\\s*${bs}${join}(\\$?\\s*${n})\\s*${us}?(?![a-z\\d])`,'gi'), (_, d, a, b) => `${d} ${a} bs\n${d} ${b}\n`);
-  for (let part of String(text).split(/\n|;|,(?=\s)|\s+y\s+(?=\D+\d)/)) {
+  for (let part of String(text).split(/\n|;|,(?=\s)|\s+(?:y|and)\s+(?=\D+\d)/)) {
     part = part.trim(); if (!part) continue;
-    const y = /\bayer\b/i.test(part), nums = part.match(/\d[\d.,]*/g);
+    const y = /\b(ayer|yesterday)\b/i.test(part), nums = part.match(/\d[\d.,]*/g);
     if (!nums) continue;
     const raw = nums[nums.length-1], a = num(raw);
     if (!(a > 0)) continue;
-    const isBs = !!S.cur2 && (S.cur2 === 'VES' ? /\d\s*(bs|bol[ií]vares|bolos|ves)\b|\bbs\.?\s*\d/i.test(part) : new RegExp('\\b'+S.cur2+'\\b','i').test(part));
+    const isBs = !!S.cur2 && (S.cur2 === 'VES' ? /\d\s*(bs|bol[ií]vares|bolivars|bolos|ves)\b|\bbs\.?\s*\d/i.test(part) : new RegExp('\\b'+S.cur2+'\\b','i').test(part));
     let d = part.slice(0, part.lastIndexOf(raw)) + ' ' + part.slice(part.lastIndexOf(raw)+raw.length);
-    d = d.replace(/\b(ayer|hoy|bs\.?|bol[ií]vares|bolos|ves|usd|eur|cop|mxn|dolares|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de)\s+/i,'').replace(/\s+(por|en|de|a)\s*$/i,'').trim();
+    d = d.replace(/\b(ayer|hoy|yesterday|today|bs\.?|bol[ií]vares|bolivars|bolos|ves|usd|eur|cop|mxn|dolares|dollars|euros|pesos)(?=\s|$)/gi,' ').replace(/[$€£:]/g,' ').replace(/^\s*(gasté|gaste|pagué|pague|compré|compre|spent|bought|paid)(?=\s)/i,' ').replace(/\s+/g,' ').replace(/^\s*(en|de|on|for)\s+/i,'').replace(/\s+(por|en|de|a|for|on|at)\s*$/i,'').trim();
     const t = INC.test(norm(part)) ? 'ingreso' : 'gasto';
     const dt = new Date(+today.slice(0,4), +today.slice(5,7)-1, +today.slice(8,10) - (y ? 1 : 0));
-    out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : 'Sin nombre', ...classify(d,R,t), f: ymd(dt)});
+    out.push({t, a, two:isBs, d: d ? d[0].toUpperCase()+d.slice(1) : L('Sin nombre','No name'), ...classify(d,R,t), f: ymd(dt)});
   }
   return out;
 }
@@ -363,11 +364,11 @@ export function parseReceipt(text, R = {}, today = ymd()) {
   const two = S.cur2 === 'VES' && /\bbs\.?\b/i.test(text), f = findDate(text, today) || today, nof = !findDate(text, today);
   const tot = lines.filter(l => /total/i.test(l) && !/sub\s*-?\s*total|items|art[ií]culos/i.test(l)).map(amt).filter(x => x > 0);
   if (tot.length) {
-    const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\d{5}/i.test(l)) || 'Compra';
+    const d = lines.find(l => /[a-záéíóúñ]{3}/i.test(l) && !/total|fecha|factura|rif|seniat|\bdate\b|invoice|receipt|\d{5}/i.test(l)) || L('Compra','Purchase');
     return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f, nof}];
   }
   return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
-    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) || /\+\s*[$€]?\s*\d/.test(l) ? 'ingreso' : 'gasto';
+    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || L('Compra','Purchase'), t = INC.test(norm(l)) || /\+\s*[$€]?\s*\d/.test(l) ? 'ingreso' : 'gasto';
     return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f, nof:nof && !findDate(l,today)};
   });
 }
@@ -386,7 +387,7 @@ export function parseDebt(text, R = {}) {
 // Comprobante de un pago o transferencia leído sin IA
 export function parsePay(text, R = {}, today = ymd()) {
   const S = settings(R), l = parseReceipt(text,R,today), a = Math.max(0, ...(l.length ? l.map(x => x.a) : text.split('\n').flatMap(amts)));
-  return a ? {a:r2(a), n:l.length === 1 && l[0].d !== 'Compra' ? l[0].d : '', two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text,today) || today} : null;
+  return a ? {a:r2(a), n:l.length === 1 && l[0].d !== L('Compra','Purchase') ? l[0].d : '', two:S.cur2 === 'VES' && /\bbs\.?(?![a-z])/i.test(text), odd:'', f:findDate(text,today) || today} : null;
 }
 // Foto de una cuenta de inversión leída sin IA: el monto junto a "valor total", "saldo", etc.; si no, el más grande.
 export function parseBalance(text, R = {}, today = ymd()) {
@@ -412,7 +413,7 @@ export function findDups(R, list) {
   const whole = y => y.sp ? {a:y.sp.a, o:y.o && {...y.o, a:y.sp.o}} : {a:y.a, o:y.o}; // un monto partido en dos cuenta entero, una sola vez
   const have = [...live(R,'tx').filter(y => !y.sp?.i).map(y => ({y, t:y.t, n:[y.d, y.s], label:y.d, ...whole(y), f:y.f})),
     ...live(R,'paso').filter(y => !y.sp?.i).flatMap(y => (PASO[y.c] ? [PASO[y.c]] : [1,-1]).map(g => ({y, t:g > 0 ? 'ingreso' : 'gasto', n:[y.d, y.s], label:y.d, ...whole(y), f:y.f}))),
-    ...live(R,'move').filter(y => !y.cargo && R[y.ref] && !R[y.ref].del).map(y => ({y, move:1, t:(y.a < 0) ? 'ingreso' : 'gasto', n:[R[y.ref].n, y.s], label:`${y.rk === 'debt' ? 'Pago de' : y.a < 0 ? 'Retiro de' : 'Aporte a'} ${R[y.ref].n}`, a:Math.abs(y.a), f:y.f}))];
+    ...live(R,'move').filter(y => !y.cargo && R[y.ref] && !R[y.ref].del).map(y => ({y, move:1, t:(y.a < 0) ? 'ingreso' : 'gasto', n:[R[y.ref].n, y.s], label:`${y.rk === 'debt' ? L('Pago de','Payment to') : y.a < 0 ? L('Retiro de','Withdrawal from') : L('Aporte a','Money added to')} ${R[y.ref].n}`, a:Math.abs(y.a), f:y.f}))];
   const pairs = [];
   list.forEach((x,i) => have.forEach((h,j) => {
     if (h.t !== x.t || !sameAmt(R,x,h)) return;
@@ -444,13 +445,13 @@ export function dupForm(R, kind, x, {ref, s, t} = {}) {
   if (!(x.a > 0)) return '';
   if (kind === 'move') {
     const mv = moves(R,ref).find(m => eq(Math.abs(m.a),x.a) && !!m.cargo === (s === 'cargo') && (m.a < 0) === (s === '-1') && gap(m.f,x.f) <= 3);
-    if (mv) return `${R[ref].n}: ${$(x.a)} el ${day(mv.f)}`;
+    if (mv) return L(`${R[ref].n}: ${$(x.a)} el ${day(mv.f)}`,`${R[ref].n}: ${$(x.a)} on ${day(mv.f)}`);
     const o = s === 'cargo' ? null : live(R,'tx').find(y => y.t === (s === '-1' ? 'ingreso' : 'gasto') && eq(y.a,x.a) && gap(y.f,x.f) <= 1 && (similar(y.d, R[ref].n) || x.n && similar(y.d,x.n)));
-    return o ? `${o.d}: ${$(o.a)} el ${day(o.f)}, en tus ${o.t}s` : '';
+    return o ? L(`${o.d}: ${$(o.a)} el ${day(o.f)}, en tus ${o.t}s`,`${o.d}: ${$(o.a)} on ${day(o.f)}, in your ${o.t === 'ingreso' ? 'income' : 'expenses'}`) : '';
   }
-  if (kind === 'inv') { const v = ref && live(R,'val').find(v => v.ref === ref && v.f === x.f && eq(v.a,x.a)); return v ? `${R[ref].n}: ${$(v.a)} el ${day(v.f)}` : ''; }
-  if (kind === 'debt') { const d = named('debt') || live(R,'debt').find(d => eq(debtLeft(R,d),x.a) || eq(d.total,x.a)); return d ? `${d.n}: debes ${$(Math.max(0,debtLeft(R,d)))}` : ''; }
-  if (kind === 'goal') { const g = named('goal') || live(R,'goal').find(g => eq(goalHas(R,g),x.a)); return g ? `${g.n}: tienes ${$(goalHas(R,g))}` : ''; }
+  if (kind === 'inv') { const v = ref && live(R,'val').find(v => v.ref === ref && v.f === x.f && eq(v.a,x.a)); return v ? L(`${R[ref].n}: ${$(v.a)} el ${day(v.f)}`,`${R[ref].n}: ${$(v.a)} on ${day(v.f)}`) : ''; }
+  if (kind === 'debt') { const d = named('debt') || live(R,'debt').find(d => eq(debtLeft(R,d),x.a) || eq(d.total,x.a)); return d ? L(`${d.n}: debes ${$(Math.max(0,debtLeft(R,d)))}`,`${d.n}: you owe ${$(Math.max(0,debtLeft(R,d)))}`) : ''; }
+  if (kind === 'goal') { const g = named('goal') || live(R,'goal').find(g => eq(goalHas(R,g),x.a)); return g ? L(`${g.n}: tienes ${$(goalHas(R,g))}`,`${g.n}: you have ${$(goalHas(R,g))}`) : ''; }
   if (kind === 'fix') { const f = live(R,'fix').find(f => f.t === (t || 'gasto') && x.n && similar(f.n,x.n)); return f ? `${f.n}: ${$(fixAmt(R,f))}` : ''; }
   return '';
 }
@@ -496,41 +497,41 @@ export function tips(R, now = ymd()) {
   const debts = live(R,'debt').filter(d => debtLeft(R,d) > 0);
   for (const d of debts) {
     const s = debtDue(R,d,now);
-    if (s.s === 'vencida') add(100,'alert',`La cuota de ${d.n} ya venció`,`Era el día ${s.due} y faltan ${$(s.need)}. Si ya la pagaste, regístrala.`,'deudas');
-    else if (s.s === 'pendiente' && s.in <= 7) add(90,'clock',`${d.n} vence ${s.in === 0 ? 'hoy' : s.in === 1 ? 'mañana' : `en ${s.in} días`}`,`Aparta ${$(s.need)} antes de gastar en otra cosa.`,'deudas');
+    if (s.s === 'vencida') add(100,'alert',L(`La cuota de ${d.n} ya venció`,`Your ${d.n} payment is overdue`),L(`Era el día ${s.due} y faltan ${$(s.need)}. Si ya la pagaste, regístrala.`,`It was due on day ${s.due} and ${$(s.need)} is missing. If you already paid, add it.`),'deudas');
+    else if (s.s === 'pendiente' && s.in <= 7) add(90,'clock',L(`${d.n} vence ${s.in === 0 ? 'hoy' : s.in === 1 ? 'mañana' : `en ${s.in} días`}`,`${d.n} is due ${s.in === 0 ? 'today' : s.in === 1 ? 'tomorrow' : `in ${s.in} days`}`),L(`Aparta ${$(s.need)} antes de gastar en otra cosa.`,`Set aside ${$(s.need)} before spending on anything else.`),'deudas');
   }
-  if (cur.inc > 0 && cur.free < 0) add(95,'alert','Este mes está saliendo más de lo que entra',`Vas ${$(-cur.free)} por encima de tus ingresos.`,'movimientos');
-  if (!cur.inc) add(98,'plus',`Falta tu ingreso de ${mName(m)}`,'Agrégalo para saber cuánto te queda disponible de verdad.','plan');
+  if (cur.inc > 0 && cur.free < 0) add(95,'alert',L('Este mes está saliendo más de lo que entra','More is going out than coming in this month'),L(`Vas ${$(-cur.free)} por encima de tus ingresos.`,`You’re ${$(-cur.free)} over your income.`),'movimientos');
+  if (!cur.inc) add(98,'plus',L(`Falta tu ingreso de ${mName(m)}`,`Your ${mName(m)} income is missing`),L('Agrégalo para saber cuánto te queda disponible de verdad.','Add it to see what you really have available.'),'plan');
   const pl = plan(R,m,now);
-  if (cur.inc && pl.set && pl.rest < 0) add(75,'alert','Tu plan suma más de lo que entra',`Repartiste ${$(-pl.rest)} de más. Baja algún límite.`,'plan');
-  if (cur.inc && !pl.set) add(58,'plan','Reparte tu ingreso',`Tienes ${$(cur.inc)} este mes. Decide cuánto va a cada cosa.`,'plan');
+  if (cur.inc && pl.set && pl.rest < 0) add(75,'alert',L('Tu plan suma más de lo que entra','Your plan adds up to more than you earn'),L(`Repartiste ${$(-pl.rest)} de más. Baja algún límite.`,`You planned ${$(-pl.rest)} too much. Lower a limit.`),'plan');
+  if (cur.inc && !pl.set) add(58,'plan',L('Reparte tu ingreso','Split your income'),L(`Tienes ${$(cur.inc)} este mes. Decide cuánto va a cada cosa.`,`You have ${$(cur.inc)} this month. Decide how much goes where.`),'plan');
   for (const [c,b] of Object.entries(S.budgets||{})) if (b > 0) {
     const x = cur.cats[c] || 0;
-    if (x > b) add(85,'alert',`Te pasaste del límite en ${c}`,`Llevas ${$(x)} de ${$(b)}.`,'movimientos');
-    else if (x === b) add(35,'check',`Usaste todo lo de ${c}`,`Llegaste justo a los ${$(b)} que planeaste.`,'movimientos');
-    else if (x >= b*.8) add(70,'clock',`Cerca del límite en ${c}`,`Te quedan ${$(b-x)} para lo que falta del mes.`,'movimientos');
+    if (x > b) add(85,'alert',L(`Te pasaste del límite en ${c}`,`You went over your ${tr(c)} limit`),L(`Llevas ${$(x)} de ${$(b)}.`,`You’ve spent ${$(x)} of ${$(b)}.`),'movimientos');
+    else if (x === b) add(35,'check',L(`Usaste todo lo de ${c}`,`You’ve used all of ${tr(c)}`),L(`Llegaste justo a los ${$(b)} que planeaste.`,`You hit exactly the ${$(b)} you planned.`),'movimientos');
+    else if (x >= b*.8) add(70,'clock',L(`Cerca del límite en ${c}`,`Close to your ${tr(c)} limit`),L(`Te quedan ${$(b-x)} para lo que falta del mes.`,`You have ${$(b-x)} for the rest of the month.`),'movimientos');
   }
   // Mismo tramo del mes pasado, para comparar parejo
   const same = {}; for (const x of prev.tx) if (x.t === 'gasto' && +x.f.slice(8,10) <= day) same[x.c] = (same[x.c]||0) + x.a;
   const up = Object.entries(cur.cats).filter(([c,x]) => same[c] > 0 && x > same[c]*1.25 && x - same[c] > cur.exp*.05).sort((a,b) => (b[1]-same[b[0]]) - (a[1]-same[a[0]]))[0];
-  if (up) add(65,'up',`Gastaste más en ${up[0]}`,`${$(up[1])} frente a ${$(same[up[0]])} a esta altura del mes pasado.`,'movimientos');
+  if (up) add(65,'up',L(`Gastaste más en ${up[0]}`,`You spent more on ${tr(up[0])}`),L(`${$(up[1])} frente a ${$(same[up[0]])} a esta altura del mes pasado.`,`${$(up[1])} versus ${$(same[up[0]])} by this point last month.`),'movimientos');
   const rep = {}; for (const x of cur.tx) if (x.t === 'gasto') (rep[norm(x.d)] ??= []).push(x);
   const small = Object.values(rep).filter(v => v.length >= 4).map(v => ({d:v[0].d, n:v.length, a:sum(v,x=>x.a)})).sort((a,b) => b.a-a.a)[0];
-  if (small) add(50,'repeat',`${small.d}: ${small.n} veces este mes`,`En total suma ${$(small.a)}.`,'movimientos');
+  if (small) add(50,'repeat',L(`${small.d}: ${small.n} veces este mes`,`${small.d}: ${small.n} times this month`),L(`En total suma ${$(small.a)}.`,`It adds up to ${$(small.a)}.`),'movimientos');
   const rated = debts.filter(d => d.tasa > 0).sort((a,b) => b.tasa-a.tasa);
-  if (rated.length && debts.length > 1) add(60,'debt',`${rated[0].n} es tu deuda más cara`,`Cobra ${rated[0].tasa}% al año. Todo pago extra ahorra más intereses ahí que en las otras.`,'deudas');
+  if (rated.length && debts.length > 1) add(60,'debt',L(`${rated[0].n} es tu deuda más cara`,`${rated[0].n} is your most expensive debt`),L(`Cobra ${rated[0].tasa}% al año. Todo pago extra ahorra más intereses ahí que en las otras.`,`It charges ${rated[0].tasa}% a year. Any extra payment saves more interest there than on the others.`),'deudas');
   for (const g of live(R,'goal')) {
     const miss = r2((g.meta||0) - goalHas(R,g)); if (!g.meta) continue;
-    if (miss <= 0) { add(40,'check',`Completaste ${g.n}`,`Ya tienes ${$(goalHas(R,g))}.`,'ahorros'); continue; }
-    if (g.fin && ym(g.fin) >= m) { const n = Math.max(1,(+g.fin.slice(0,4)-+m.slice(0,4))*12 + +g.fin.slice(5,7) - +m.slice(5,7)); add(45,'goal',`${g.n}: ${$(Math.ceil(miss/n*100)/100)} al mes`,`Con eso llegas en ${mName(g.fin,1)}. Te faltan ${$(miss)}.`,'ahorros'); }
+    if (miss <= 0) { add(40,'check',L(`Completaste ${g.n}`,`You completed ${g.n}`),L(`Ya tienes ${$(goalHas(R,g))}.`,`You have ${$(goalHas(R,g))}.`),'ahorros'); continue; }
+    if (g.fin && ym(g.fin) >= m) { const n = Math.max(1,(+g.fin.slice(0,4)-+m.slice(0,4))*12 + +g.fin.slice(5,7) - +m.slice(5,7)); add(45,'goal',L(`${g.n}: ${$(Math.ceil(miss/n*100)/100)} al mes`,`${g.n}: ${$(Math.ceil(miss/n*100)/100)} a month`),L(`Con eso llegas en ${mName(g.fin,1)}. Te faltan ${$(miss)}.`,`That gets you there by ${mName(g.fin,1)}. ${$(miss)} to go.`),'ahorros'); }
   }
   for (const t of targets(R,now)) if (!(S.hush||[]).includes(`${m}:${t.x.id}`)) {
     const n = targetName(R,t.x), v = TIPO[t.x.tipo][1].toLowerCase();
-    if (t.s === 'cierre') add(56,'clock',`Tu meta termina ${t.days ? `en ${t.days} día${t.days > 1 ? 's' : ''}` : 'hoy'}`,`${n}. Faltan ${$(t.left)}, si puedes.`,'metas');
-    else if (t.s === 'atras' && t.need) add(59,'flag','Una meta va un poco por debajo',`${n}. Si puedes, ${v} ${$(t.need)} más este mes.`,'metas');
-    else if (t.s === 'lograda' && t.to >= m) add(57,'check','¡Meta cumplida!',`${n}: llegaste a ${$(t.done)}.`,'metas');
+    if (t.s === 'cierre') add(56,'clock',L(`Tu meta termina ${t.days ? `en ${t.days} día${t.days > 1 ? 's' : ''}` : 'hoy'}`,`Your goal ends ${t.days ? `in ${t.days} day${t.days > 1 ? 's' : ''}` : 'today'}`),L(`${n}. Faltan ${$(t.left)}, si puedes.`,`${n}. ${$(t.left)} to go, if you can.`),'metas');
+    else if (t.s === 'atras' && t.need) add(59,'flag',L('Una meta va un poco por debajo','One goal is a little behind'),L(`${n}. Si puedes, ${v} ${$(t.need)} más este mes.`,`${n}. If you can, ${v} ${$(t.need)} more this month.`),'metas');
+    else if (t.s === 'lograda' && t.to >= m) add(57,'check',L('¡Meta cumplida!','Goal reached!'),L(`${n}: llegaste a ${$(t.done)}.`,`${n}: you got to ${$(t.done)}.`),'metas');
   }
-  if (cur.inc > 0 && !cur.goal && cur.free > 0 && day >= 10) add(55,'goal','Todavía no has ahorrado este mes',`Tienes ${$(cur.free)} disponibles. Aunque sea poco, aparta algo.`,'ahorros');
+  if (cur.inc > 0 && !cur.goal && cur.free > 0 && day >= 10) add(55,'goal',L('Todavía no has ahorrado este mes','You haven’t saved this month yet'),L(`Tienes ${$(cur.free)} disponibles. Aunque sea poco, aparta algo.`,`You have ${$(cur.free)} available. Even a little helps.`),'ahorros');
   return out.sort((a,b) => b.w - a.w);
 }
 
@@ -538,22 +539,22 @@ export function sample(now = ymd()) {
   const R = {}, m = ym(now), D = +now.slice(8,10); let n = 0;
   const put = o => { const id = o.id || 'ej' + (++n); R[id] = {id, u:1, ...o}; return id; };
   const at = (mm,d) => `${mm}-${p2(Math.min(d, daysIn(mm)))}`;
-  const list = [['Alquiler',320,1],['Mercado',84.2,2],['Café',4.5,3],['Uber',7.8,4],['Netflix',9.99,5],['Internet',30,6],['Almuerzo',14,8],['Mercado',66.35,9],['Café',4.5,10],['Farmacia',18.4,11],['Uber',6.2,12],['Cena',32,13],['Café',5,15],['Zara',48,16],['Mercado',71.1,17],['Gym',35,18],['Cine',12,20],['Café',4.5,21],['Gasolina',20,22],['Uber',9.1,24]];
+  const list = [[L('Alquiler','Rent'),320,1],[tr('Mercado'),84.2,2],[L('Café','Coffee'),4.5,3],['Uber',7.8,4],['Netflix',9.99,5],['Internet',30,6],[L('Almuerzo','Lunch'),14,8],[tr('Mercado'),66.35,9],[L('Café','Coffee'),4.5,10],[L('Farmacia','Pharmacy'),18.4,11],['Uber',6.2,12],[L('Cena','Dinner'),32,13],[L('Café','Coffee'),5,15],['Zara',48,16],[tr('Mercado'),71.1,17],['Gym',35,18],[L('Cine','Movies'),12,20],[L('Café','Coffee'),4.5,21],[L('Gasolina','Gas'),20,22],['Uber',9.1,24]];
   for (const [mm,f] of [[m,1],[addM(m,-1),.86]]) {
-    put({k:'tx',t:'ingreso',a:1450,d:'Sueldo',c:'Sueldo',f:at(mm,1)});
+    put({k:'tx',t:'ingreso',a:1450,d:tr('Sueldo'),c:'Sueldo',f:at(mm,1)});
     for (const [d,a,day] of list) if (mm !== m || day <= D) put({k:'tx',t:'gasto',a:r2(day === 1 || d === 'Netflix' ? a : a*f),d,c:guess(d),f:at(mm,day)});
   }
-  if (D >= 15) put({k:'tx',t:'ingreso',a:260,d:'Proyecto extra',c:'Trabajos extra',f:at(m,15)});
-  for (const [t,n,a,c,d] of [['ingreso','Sueldo',1450,'Sueldo',1],['gasto','Alquiler',320,'Casa',1],['gasto','Netflix',9.99,'Suscripciones',5],['gasto','iCloud',2.99,'Suscripciones',Math.max(1,D-1)],['gasto','Plan del teléfono',18,'Servicios',28]]) put({k:'fix',t,n,a,c,cada:'1',dia:d,f:at(m,d)});
-  put({k:'fix',t:'gasto',n:'Seguro del carro',a:480,c:'Servicios',cada:'12',dia:10,f:at(addM(m,2),10)});
+  if (D >= 15) put({k:'tx',t:'ingreso',a:260,d:L('Proyecto extra','Side project'),c:'Trabajos extra',f:at(m,15)});
+  for (const [t,n,a,c,d] of [['ingreso',tr('Sueldo'),1450,'Sueldo',1],['gasto',L('Alquiler','Rent'),320,'Casa',1],['gasto','Netflix',9.99,'Suscripciones',5],['gasto','iCloud',2.99,'Suscripciones',Math.max(1,D-1)],['gasto',L('Plan del teléfono','Phone plan'),18,'Servicios',28]]) put({k:'fix',t,n,a,c,cada:'1',dia:d,f:at(m,d)});
+  put({k:'fix',t:'gasto',n:L('Seguro del carro','Car insurance'),a:480,c:'Servicios',cada:'12',dia:10,f:at(addM(m,2),10)});
   const s = at(addM(m,-4),1);
-  const c = put({k:'debt',n:'Tarjeta Visa',total:1200,cuota:150,dia:28,tasa:24,f:s}), p = put({k:'debt',n:'Préstamo de mamá',total:600,cuota:50,dia:15,tasa:0,f:s});
+  const c = put({k:'debt',n:L('Tarjeta Visa','Visa card'),total:1200,cuota:150,dia:28,tasa:24,f:s}), p = put({k:'debt',n:L('Préstamo de mamá','Loan from mom'),total:600,cuota:50,dia:15,tasa:0,f:s});
   [150,150,0,200].forEach((a,i) => a && put({k:'move',rk:'debt',ref:c,a,f:at(addM(m,i-4),20)}));
   [50,50,50,50].forEach((a,i) => put({k:'move',rk:'debt',ref:p,a,f:at(addM(m,i-4),14)}));
   if (D >= 14) put({k:'move',rk:'debt',ref:p,a:50,f:at(m,14)});
-  const v = put({k:'goal',n:'Viaje a la playa',base:180,meta:900,fin:at(addM(m,6),1),f:s}), e = put({k:'goal',n:'Fondo de emergencia',base:700,meta:2000,fin:'',f:s});
+  const v = put({k:'goal',n:L('Viaje a la playa','Beach trip'),base:180,meta:900,fin:at(addM(m,6),1),f:s}), e = put({k:'goal',n:L('Fondo de emergencia','Emergency fund'),base:700,meta:2000,fin:'',f:s});
   put({k:'move',rk:'goal',ref:v,a:120,f:at(addM(m,-1),5)}); put({k:'move',rk:'goal',ref:v,a:100,f:at(m,1)}); put({k:'move',rk:'goal',ref:e,a:80,f:at(m,1)});
-  const i = put({k:'inv',n:'Fondo indexado',tipo:'Fondo',base:850,adj:0,f:s}), z = put({k:'inv',n:'Certificado del banco',tipo:'Plazo fijo',base:400,adj:0,f:s});
+  const i = put({k:'inv',n:L('Fondo indexado','Index fund'),tipo:'Fondo',base:850,adj:0,f:s}), z = put({k:'inv',n:L('Certificado del banco','Bank certificate'),tipo:'Plazo fijo',base:400,adj:0,f:s});
   [[862,404],[841.5,408],[914.3,412]].forEach((v,j) => [i,z].forEach((ref,q) => put({k:'val',ref,a:v[q],t:1,f:at(addM(m,j-3),25),...(q ? {} : {via:'foto'})})));
   put({k:'move',rk:'inv',ref:i,a:75,f:at(m,1)});
   put({k:'target',tipo:'goal',a:1500,meses:12,m0:addM(m,-5)}); put({k:'target',tipo:'inv',a:225,meses:3,m0:addM(m,-1),rep:1});

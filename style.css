@@ -158,3 +158,9 @@ dialog{width:min(520px,calc(100vw - 32px));margin:auto;border-radius:28px;max-he
 .how{list-style:none;counter-reset:n;margin:0;padding:0;display:grid;gap:14px}.how li{counter-increment:n;display:flex;gap:12px;line-height:1.5}.how li:before{content:counter(n);width:28px;height:28px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
 /* zona inferior del teléfono (barra de inicio del iPhone) */
 :root{--sb:env(safe-area-inset-bottom,0px)}
+.lng{margin-bottom:20px;max-width:240px}
+@media(max-width:760px){.guide .on .acts{margin-left:-44px}}
+@media(min-width:761px){nav{overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left,0px))}}
+@media(max-width:350px){.prow{gap:10px}.prow .ic{display:none}.prow label{overflow-wrap:anywhere}}
+.row .g,.row small{min-width:0;overflow-wrap:anywhere}
+@media(max-width:350px){.left{padding:12px}.left b{font-size:17px}.row{gap:10px}}

@@ -3,6 +3,7 @@
 //   "ibudget-datos.json"  los datos que usa la app
 // El permiso (drive.file) solo deja ver lo que la propia app creó, nada más del Drive.
 import {GOOGLE_CLIENT_ID} from './config.js';
+import {L} from './lang.js';
 const SCOPE = 'https://www.googleapis.com/auth/drive.file', T = 'mio.token', ON = 'mio.drive', INFO = 'mio.drive.info';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -31,9 +32,9 @@ export function comeBack() {
   if (!/access_token=|error=/.test(location.hash)) return '';
   const h = new URLSearchParams(location.hash.slice(1)), st = sessionStorage.getItem('mio.state'), silent = sessionStorage.getItem('mio.silent');
   history.replaceState(null, '', home()); sessionStorage.removeItem('mio.state'); sessionStorage.removeItem('mio.silent');
-  if (!st || h.get('state') !== st) return 'No se pudo confirmar la conexión. Intenta otra vez.';
-  if (h.get('error')) return silent ? '' : 'No se conectó Google Drive.';
-  if (!(h.get('scope') || '').includes('drive.file')) return 'Falta el permiso de Drive: marca la casilla cuando Google pregunte.';
+  if (!st || h.get('state') !== st) return L('No se pudo confirmar la conexión. Intenta otra vez.','Couldn’t confirm the connection. Please try again.');
+  if (h.get('error')) return silent ? '' : L('No se conectó Google Drive.','Google Drive wasn’t connected.');
+  if (!(h.get('scope') || '').includes('drive.file')) return L('Falta el permiso de Drive: marca la casilla cuando Google pregunte.','Drive permission is missing: tick the box when Google asks.');
   const first = !enabled();
   localStorage.setItem(T, JSON.stringify({v:h.get('access_token'), exp:Date.now() + (+h.get('expires_in') || 3600)*1000}));
   localStorage.setItem(ON, '1'); return first ? 'nuevo' : 'ok';
@@ -63,12 +64,12 @@ export async function sync(onRemote, makeSheet) {
   const get = t => files.find(f => f.appProperties?.tipo === t);
   let folder = get('carpeta'), data = get('datos'), sheet = get('hoja'), remote = {};
   if (data) remote = (await (await api(`drive/v3/files/${data.id}?alt=media`)).json()).R || {};
-  const R = onRemote(remote), json = JSON.stringify({app:'ibudget', v:1, nota:'Archivo de la app ibudget. No lo edites ni lo borres.', R});
-  if (!folder) folder = await create({tipo:'carpeta', name:'ibudget', mimeType:'application/vnd.google-apps.folder', folderColorRgb:'#4986e7', description:'Tus finanzas de ibudget'});
+  const R = onRemote(remote), json = JSON.stringify({app:'ibudget', v:1, nota:L('Archivo de la app ibudget. No lo edites ni lo borres.','ibudget app file. Don’t edit or delete it.'), R});
+  if (!folder) folder = await create({tipo:'carpeta', name:'ibudget', mimeType:'application/vnd.google-apps.folder', folderColorRgb:'#4986e7', description:L('Tus finanzas de ibudget','Your ibudget finances')});
   if (data) await put(data.id, json, 'application/json'); else data = await create({tipo:'datos', name:'ibudget-datos.json', parents:[folder.id]}, json, 'application/json');
   // La hoja es un extra: si falla, los datos ya están a salvo.
   let sheetOk = true;
-  try { const x = makeSheet(R); if (sheet) await put(sheet.id, x, XLSX); else sheet = await create({tipo:'hoja', name:'Mis finanzas', mimeType:'application/vnd.google-apps.spreadsheet', parents:[folder.id]}, x, XLSX); } catch { sheetOk = false; }
+  try { const x = makeSheet(R); if (sheet) await put(sheet.id, x, XLSX); else sheet = await create({tipo:'hoja', name:L('Mis finanzas','My finances'), mimeType:'application/vnd.google-apps.spreadsheet', parents:[folder.id]}, x, XLSX); } catch { sheetOk = false; }
   const old = info(); let {email, name} = old;
   if (!email) try { const u = (await (await api('drive/v3/about?fields=user(emailAddress,displayName)')).json()).user; email = u?.emailAddress; name = u?.displayName; } catch {}
   localStorage.setItem(INFO, JSON.stringify({email, name, folder:folder.webViewLink || old.folder, sheet:sheet?.webViewLink || old.sheet, sheetOk, at:Date.now()}));
