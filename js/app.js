@@ -73,14 +73,43 @@ const driveCard = () => Drive.available && !Drive.enabled() && !demo ? `<section
 const head = (t, extra = '') => `<header class="top"><h1>${t}</h1>${extra}<button type="button" class="round" data-a="chat" ${L('aria-label="Pregunta por tu dinero" title="Pregunta por tu dinero"','aria-label="Ask about your money" title="Ask about your money"')}>${ico('chat')}</button><button type="button" class="round" data-a="ajustes" ${L('aria-label="Ajustes"','aria-label="Settings"')}>${ico('gear')}</button></header>${pair()}`;
 
 let part = '', daySel = 0, sumOpen = false, moreCats = false, allCats = false;
+// Un trozo de dona con esquinas redondeadas. a0 y a1 en radianes desde arriba; o, i = radio de fuera y de dentro
+function slice(a0, a1, o, i, gap = 2.2) {
+  const p = (r, a) => `${(60 + r*Math.sin(a)).toFixed(2)} ${(60 - r*Math.cos(a)).toFixed(2)}`, go = gap/2/o, gi = gap/2/i, [b0,b1,c0,c1] = [a0+go,a1-go,a0+gi,a1-gi], c = Math.max(.2, Math.min(4.5, (o-i)/2, (c1-c0)*i/2)), big = r => a1 - a0 - gap/r - 2*c/r > Math.PI ? 1 : 0;
+  return `M${p(o,b0+c/o)}A${o} ${o} 0 ${big(o)} 1 ${p(o,b1-c/o)}Q${p(o,b1)} ${p(o-c,b1)}L${p(i+c,c1)}Q${p(i,c1)} ${p(i,c1-c/i)}A${i} ${i} 0 ${big(i)} 0 ${p(i,c0+c/i)}Q${p(i,c0)} ${p(i+c,c0)}L${p(o-c,b0)}Q${p(o,b0)} ${p(o,b0+c/o)}Z`;
+}
+// Anillo. parts = [{k, n, v, col, thin?}]; sel = trozo elegido; act = acción al tocar. Entra girando la primera vez que se ve.
+const ringSeen = {};
+function ring(id, parts, sel, act, total, label, title) {
+  const tot = C.sum(parts, x => x.v), least = parts.length > 1 ? .022 : 0, w = parts.map(x => Math.max(least, x.v/tot)), sum = w.reduce((a,b) => a+b, 0), on = parts.find(x => x.k === sel), sig = JSON.stringify([cur,parts.map(x => [x.k,x.v])]), fresh = ringSeen[id] !== sig; let at = 0;
+  const pct = x => `${Math.round(x.v/tot*100) || '<1'}%`, segs = parts.map((x,i) => {
+    const a0 = at, a1 = at += w[i]/sum*2*Math.PI, mid = (a0+a1)/2, [o,n] = x.thin ? [48,41] : [53,36], at2 = `class="seg-d ${on ? on === x ? 'on' : 'off' : ''}" style="fill:${x.col};--x:${(Math.sin(mid)*3).toFixed(2)}px;--y:${(-Math.cos(mid)*3).toFixed(2)}px" data-a="${act}" data-k="${esc(x.k)}" data-n="${esc(x.n)}\n${pct(x)}" data-v="${esc(M(x.v,1))}"`;
+    return parts.length > 1 ? `<path ${at2} d="${slice(a0,a1,o,n)}"/>` : `<path ${at2} fill-rule="evenodd" d="M60 ${60-o}a${o} ${o} 0 1 1 0 ${2*o}a${o} ${o} 0 1 1 0 ${-2*o}ZM60 ${60-n}a${n} ${n} 0 1 1 0 ${2*n}a${n} ${n} 0 1 1 0 ${-2*n}Z"/>`; }).join('');
+  return `<div class="ring ${fresh ? 'wait' : ''}" data-id="${id}" data-sig="${esc(sig)}" data-v="${esc(M(total,1))}" data-n="${esc(label)}" data-t="${total}"><svg viewBox="0 0 120 120" role="img" aria-label="${title}"><mask id="mk-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><circle class="sweep" cx="60" cy="60" r="44" pathLength="100"/></mask><g mask="url(#mk-${id})">${segs}</g></svg><div><b>${on ? M(on.v,1) : M(total,1)}</b><small>${on ? `${esc(on.n)}\n${pct(on)}` : label}</small></div></div>`;
+}
+// Elegir un trozo sin redibujar, para que el cambio sea suave
+function ringPick(box, k) {
+  const r = box.querySelector('.ring'), on = k && [...r.querySelectorAll('.seg-d')].find(x => x.dataset.k === k), d = (on || r).dataset, mid = r.lastElementChild; r.dataset.done = 1;
+  for (const x of r.querySelectorAll('.seg-d')) { x.classList.toggle('on', x === on); x.classList.toggle('off', !!on && x !== on); }
+  for (const b of box.querySelectorAll('li button')) { b.classList.toggle('on', !!on && b.dataset.k === k); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', !!on && b.dataset.k === k); }
+  mid.children[0].textContent = d.v; mid.children[1].textContent = d.n; mid.classList.remove('pop'); void mid.offsetWidth; mid.classList.add('pop');
+}
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+const ringEye = 'IntersectionObserver' in window ? new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { ringEye.unobserve(e.target); ringGo(e.target); } }, {threshold:.45}) : null;
+function ringGo(r) {
+  r.classList.remove('wait'); ringSeen[r.dataset.id] = r.dataset.sig; if (still.matches) return; r.classList.add('go');
+  const b = r.querySelector('b'), tot = +r.dataset.t, t0 = performance.now(), end = () => { if (!r.dataset.done) { r.dataset.done = 1; b.textContent = r.dataset.v; } };
+  if (b.textContent !== r.dataset.v) return; setTimeout(end, 900);
+  requestAnimationFrame(function f(t) { if (r.dataset.done) return; const p = Math.min(1, Math.max(0, (t - t0)/800)); if (p === 1) return end(); b.textContent = M(tot*(1 - (1-p)**3),1); requestAnimationFrame(f); });
+}
+const rings = () => { for (const r of document.querySelectorAll('.ring.wait')) ringEye && !still.matches ? ringEye.observe(r) : ringGo(r); };
 function donut(m) {
   const parts = [[L('Inversiones','Investments'),m.inv,'--s1'],[L('Gastos','Expenses'),m.exp,'--s2'],[L('Ahorros','Savings'),m.goal,'--s3'],[L('Deudas','Debts'),m.debt,'--s4']].filter(p => p[1] > 0);
   const out = C.sum(parts, p => p[1]), tot = Math.max(C.r2(m.inc + (m.back||0)), out);
   if (!tot) return `<p class="mute">${L('Cuando agregues movimientos verás aquí a dónde va tu dinero.','Once you add transactions, you’ll see where your money goes.')}</p>`;
   if (tot > out) parts.push([L('Disponible','Available'), C.r2(tot-out), '--rest']);
-  const r = 42, turn = 2*Math.PI*r, on = parts.find(p => p[0] === part); let at = 0;
-  const arcs = parts.map(([n,v,c]) => { const l = v/tot*turn, s = `<circle class="${on && on[0] !== n ? 'off' : ''}" r="${r}" cx="50" cy="50" stroke="var(${c})" stroke-dasharray="${Math.max(.6, l - (parts.length > 1 ? 1.6 : 0))} ${turn}" stroke-dashoffset="${-at}" data-a="parte" data-n="${n}"/>`; at += l; return s; }).join('');
-  return `<div class="donut"><div class="ring"><svg viewBox="0 0 100 100" role="img" ${L('aria-label="Reparto del mes"','aria-label="This month’s breakdown"')}>${arcs}</svg><div><b>${M(on ? on[1] : out,1)}</b><small>${on ? on[0] : L('salió','went out')}</small></div></div><ul>${parts.map(([n,v,c]) => `<li><button type="button" data-a="parte" data-n="${n}" aria-pressed="${n === part}"><i style="background:var(${c})"></i>${n}<b>${M(v)}</b><small>${Math.round(v/tot*100)}%</small></button></li>`).join('')}</ul></div>`;
+  const l = parts.map(([n,v,c]) => ({k:n, n, v, col:`var(${c})`, thin:c === '--rest'}));
+  return `<div class="donut">${ring('dona', l, part, 'parte', out, L('salió','went out'), L('Reparto del mes','This month’s breakdown'))}<ul>${l.map(x => `<li><button type="button" data-a="parte" data-k="${x.k}" aria-pressed="${x.k === part}"><i style="background:${x.col}"></i><span>${x.n}</span><b>${M(x.v)}</b><small>${Math.round(x.v/tot*100)}%</small></button></li>`).join('')}</ul></div>`;
 }
 // Donut de categorías. Cada una tiene su color; si le toca al lado de uno parecido, usa el siguiente libre.
 const HUES = ['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'], CLOSE = ['06','13','14','15','17','24','47'];
@@ -94,10 +123,9 @@ function hues(l) {
 let catSel = '';
 function catDonut(m) {
   const all = Object.entries(m.cats).filter(x => x[1] > 0).sort((a,b) => b[1]-a[1]), l = all.length > 7 ? all.slice(0,6) : all, more = all.slice(l.length), col = hues(l.map(x => x[0]));
-  const parts = l.map(([c,v],i) => ({c, n:tr(c), v, col:col[i]})); if (more.length) parts.push({c:'+', n:L(`${more.length} más`,`${more.length} more`), v:C.sum(more, x => x[1]), col:'var(--rest)'});
-  const tot = C.sum(parts, x => x.v), turn = 2*Math.PI*42, on = parts.find(x => x.c === catSel); let at = 0; if (!tot) return '';
-  const arcs = parts.map(x => { const n = x.v/tot*turn, s = `<circle class="${on && on !== x ? 'off' : ''}" r="42" cx="50" cy="50" style="stroke:${x.col}" stroke-dasharray="${Math.max(.6, n - (parts.length > 1 ? 1.6 : 0))} ${turn}" stroke-dashoffset="${-at}" data-a="trozo" data-c="${esc(x.c)}"/>`; at += n; return s; }).join('');
-  return `<div class="donut"><div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="${L('Gasto por categoría','Spending by category')}">${arcs}</svg><div><b>${M(on ? on.v : tot,1)}</b><small>${on ? esc(on.n) : L('en total','in total')}</small></div></div><ul>${parts.map(x => `<li><button type="button" ${x.c === '+' ? 'data-a="ano"' : `data-a="categoria" data-c="${esc(x.c)}"`} class="${on === x ? 'on' : ''}"><i style="background:${x.col}"></i><span>${esc(x.n)}</span><b>${M(x.v)}</b><small>${Math.round(x.v/tot*100) || '<1'}%</small></button></li>`).join('')}</ul></div>`;
+  const parts = l.map(([c,v],i) => ({k:c, c, n:tr(c), v, col:col[i]})); if (more.length) parts.push({k:'+', c:'+', n:L(`${more.length} más`,`${more.length} more`), v:C.sum(more, x => x[1]), col:'var(--rest)'});
+  const tot = C.sum(parts, x => x.v), on = parts.find(x => x.c === catSel); if (!tot) return '';
+  return `<div class="donut">${ring('cats', parts, catSel, 'trozo', tot, L('en total','in total'), L('Gasto por categoría','Spending by category'))}<ul>${parts.map(x => `<li><button type="button" ${x.c === '+' ? 'data-a="ano"' : `data-a="categoria" data-c="${esc(x.c)}"`} data-k="${esc(x.c)}" class="${on === x ? 'on' : ''}"><i style="background:${x.col}"></i><span>${esc(x.n)}</span><b>${M(x.v)}</b><small>${Math.round(x.v/tot*100) || '<1'}%</small></button></li>`).join('')}</ul></div>`;
 }
 function daily(m) {
   const max = Math.max(...m.days), today = C.ymd(), isCur = C.ym(today) === cur, d0 = +today.slice(8,10), n = isCur ? d0 : m.days.length;
@@ -402,7 +430,7 @@ function render(top) {
   const mate = PAIRS.find(p => p.slice(1).some(([v]) => v === view))?.[0][0], n = ([v,i,t,ph]) => `<button type="button" data-a="ir" data-v="${v}" class="${['movimientos','inversiones','metas'].includes(v) ? 'wide-only' : ''} ${mate === v ? 'mate' : ''}" ${view === v ? 'aria-current="page"' : ''}>${ico(i)}<span>${ph ? `<i class="ph">${ph}</i><i class="pc">${t}</i>` : t}</span></button>`;
   app.innerHTML = `<nav ${L('aria-label="Secciones"','aria-label="Sections"')}><strong class="logo">ibudget</strong>${NAV.slice(0,4).map(n).join('')}<button type="button" class="fab" data-a="nuevo" ${L(`aria-label="Agregar">${ico('plus')}<span>Agregar</span>`,`aria-label="Add">${ico('plus')}<span>Add</span>`)}</button>${NAV.slice(4).map(n).join('')}<button type="button" class="sync" data-a="sync">${ico('cloud')}<span></span></button></nav>
   <main>${demo ? `<div class="banner"><span>${L('<b>Datos de ejemplo</b>','<b>Sample data</b>')}</span>${btn('empezar',L('Empezar con los míos','Start with mine'),'sm dark')}</div>` : Drive.enabled() && !Drive.ready() ? `<div class="banner">${L('<span>Conecta con Drive para traer los últimos cambios.</span>','<span>Connect to Drive to get your latest changes.</span>')}${btn('sync',L('Sincronizar','Sync'),'sm dark')}</div>` : ''}<div class="grid ${top ? 'enter' : ''}" data-view="${view}">${V[view]()}</div></main>`;
-  paintSync(); if (top) scrollTo(0,0);
+  paintSync(); if (top) scrollTo(0,0); rings();
 }
 function go(v) { view = V[v] ? v : 'inicio'; history.replaceState(null,'','#'+view); render(true); }
 
@@ -899,8 +927,8 @@ const A = {
   deuda: d => debtSheet(R[d.id]), pagar: d => moveSheet(d.id,'pago'), cargo: d => moveSheet(d.id,'cargo'), meses: d => { openDebt = openDebt === d.id ? '' : d.id; render(); },
   meta: d => goalSheet(R[d.id]), mover: d => moveSheet(d.id,d.s), inv: d => invSheet(R[d.id]), valor: d => valueSheet(R[d.id]), limite: d => limitSheet(d.c), categoria: d => { const t = sheet.scrollTop, on = sheet.open && d.m; catSheet(d.c, d.m); if (on) sheet.scrollTop = t; }, ano: d => yearSheet(+d.y || undefined),
   catano: d => { const y = +d.y, now = C.ym(C.ymd()), ms = C.yearCats(R,y)[d.c]?.months || [], i = ms.findLastIndex(v => v > 0); catSheet(d.c, y === +now.slice(0,4) ? now : `${y}-${String((i < 0 ? 11 : i)+1).padStart(2,'0')}`); }, todascats: () => { allCats = true; render(); }, mascats: () => { moreCats = true; paintCats(); },
-  trozo: d => { catSel = catSel === d.c ? '' : d.c; $('#cats').innerHTML = catDonut(C.month(R,cur)); },
-  parte: d => { part = part === d.n ? '' : d.n; $('#dona').innerHTML = donut(C.month(R,cur)); }, dia: d => { daySel = +d.n; $('#dias').innerHTML = daily(C.month(R,cur)); }, ajustes: settingsSheet,
+  trozo: d => { catSel = catSel === d.k ? '' : d.k; ringPick($('#cats'), catSel); },
+  parte: d => { part = part === d.k ? '' : d.k; ringPick($('#dona'), part); }, dia: d => { daySel = +d.n; $('#dias').innerHTML = daily(C.month(R,cur)); }, ajustes: settingsSheet,
   acct: d => acctDo(d.id), acctno: () => { aq?.l.shift(); acctNext(); },
   dir: d => dirSet(d.t), lado: d => { const t = rev[+d.i].t; revSide(+d.i,d.t); if (t !== d.t) revDups(); revSum(); }, voltear: () => { rev.forEach((x,i) => revSide(i, x.t === 'gasto' ? 'ingreso' : 'gasto')); revDups(); revSum(); },
   resp: d => answer(d.c), que: d => whoSet(d.c), sueltos: whoSplit, partir: partSheet, parsi: () => pairDone(true), parno: () => pairDone(false),
