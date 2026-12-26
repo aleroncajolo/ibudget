@@ -82,7 +82,7 @@ const RT = [['2026-12-18',940.77],['2026-12-21',947.4],['2026-12-23',948.97],['2
 eq([C.rateAt(RT,'2026-12-20').r,C.rateAt(RT,'2026-12-25').f,C.rateAt(RT,'2026-12-28').r,C.rateAt(RT,'2026-12-01'),C.rateAt(RT,'2027-02-01'),C.rateAt(null,'2026-12-20')],[940.77,'2026-12-23',949.22,null,null,null],'tasa vigente ese día');
 eq([C.settings({}).cur2,C.settings({set:{cur:'COP'}}).cur2,C.settings({set:{cur2:'no'}}).cur2,C.settings({set:{cur2:'EUR'}}).cur2],['VES','','','EUR'],'segunda moneda');
 const W = (id,t,a,o,x) => ({id,k:'tx',t,a,d:id,c:'Mercado',f:'2026-12-10',...(o ? {o:{a:o,c:'VES',r:o/a,s:'oficial'}} : {}),...x}), BR = {s:W('s','ingreso',100), n:W('n','ingreso',50,47000), g:W('g','gasto',10,9400), h:W('h','gasto',30), v:{id:'v',k:'debt',n:'Visa',total:90,f:'2026-12-01'}, p:{id:'p',k:'move',rk:'debt',ref:'v',a:5,f:'2026-12-11',o:{a:4700,c:'VES',r:940,s:'oficial'}}}, bc = C.byCur(BR,'2026-12');
-eq([bc.a,bc.b,bc.bA],[{inc:100,exp:30,put:0,left:70},{inc:47000,exp:9400,put:4700,left:32900},{inc:50,exp:10,put:5,left:35}],'separado por moneda'); eq(C.r2(bc.a.left+bc.bA.left),C.month(BR,'2026-12').free,'las dos monedas suman lo disponible');
+eq([bc.a,bc.b,bc.bA],[{inc:100,exp:30,put:0,back:0,left:70},{inc:47000,exp:9400,put:4700,back:0,left:32900},{inc:50,exp:10,put:5,back:0,left:35}],'separado por moneda'); eq(C.r2(bc.a.left+bc.bA.left),C.month(BR,'2026-12').free,'las dos monedas suman lo disponible');
 const oc = C.onlyCur(BR,'2026-12','b'); eq([oc.tx.length,oc.cats.Mercado,oc.main.Mercado,C.onlyCur(BR,'2026-12','a').cats.Mercado,C.hasTwo(BR),C.byCur(BR,'2026-11').any],[2,9400,10,30,true,false],'solo bolívares');
 C.useRate(950); eq([C.settings({}).rate,C.settings({set:{src:'mano',rate:900}}).rate,BR.g.a],[950,900,10],'la tasa de hoy no toca lo anotado'); C.useRate(0);
 const mixt = t => C.parseText(t,{}).map(x => [x.d,x.a,x.two,x.t]);
@@ -93,9 +93,21 @@ const yc = C.yearCats(YR,2026); eq([Object.keys(yc),yc.Mercado.months.slice(0,3)
 const s = C.sample('2026-12-25'), mo = C.month(s,'2026-12');
 eq(C.r2(mo.inc-mo.exp-mo.debt-mo.goal-mo.inv),mo.free,'disponible cuadra'); eq(C.sum(C.live(s,'inv'), i => C.invVal(s,i)),1401.3,'ejemplo de inversiones'); eq(C.sum(mo.days,x=>x),mo.exp,'días = gastos'); eq(C.sum(Object.values(mo.cats),x=>x),mo.exp,'categorías = gastos');
 print(JSON.stringify({...mo,tx:0,days:0})); print(C.tips(s,'2026-12-25').map(t=>'- '+t.h+' | '+t.p).join('\n'));
+// Dinero que se compensa y transferencias
+const PZ = (id,c,a,d,f,x) => ({id,k:'paso',t:'paso',c,a,d,f,u:1,...x}), RP = {i:{id:'i',k:'tx',t:'ingreso',a:1000,d:'Sueldo',c:'Sueldo',f:'2026-12-01',u:1}, a:PZ('a','Era para otra persona',500,'Pedro','2026-12-10'), b:PZ('b','Pagué por alguien',500,'Luis','2026-12-10'), c:PZ('c','Me devolvieron',40,'Ana Paz','2026-12-11'), d:PZ('d','Entre mis cuentas',300,'Pago tarjeta','2026-12-12')}, mp = C.month(RP,'2026-12');
+eq([mp.inc,mp.exp,mp.back,mp.free],[1000,0,40,1040],'se compensa sin ser ingreso ni gasto'); eq(C.byCur(RP,'2026-12').a.left,1040,'por moneda también'); eq(C.events(RP).length,5,'sale en el historial');
+const T1 = (t,a,d,f,x) => ({t,a,d,f,two:false,...x});
+eq(C.matches([T1('ingreso',900,'Pedro R','2026-12-18'),T1('gasto',900,'Luis M','2026-12-18'),T1('ingreso',140,'Empresa','2026-12-15'),T1('gasto',140,'Pedro R','2026-12-16'),T1('gasto',50,'Eva','2026-12-22'),T1('ingreso',50,'Ana','2026-12-02')]),[[0,1],[2,3]],'montos que se contrarrestan');
+eq(C.matches([T1('gasto',24.56,'KFC','2026-12-15'),T1('ingreso',24.56,'KFC','2026-12-15'),T1('gasto',24.56,'Otro','2026-12-15')]),[[1,0]],'prefiere el mismo nombre');
+eq([C.known(RP,T1('ingreso',9,'ANA PAZ','2026-12-20')),C.known(RP,T1('gasto',9,'Ana Paz','2026-12-20')),C.known(RP,T1('gasto',9,'luis','2026-12-20'))],['paso|Me devolvieron','','paso|Pagué por alguien'],'recuerda la respuesta por persona');
+eq(C.findDups(RP,[T1('ingreso',500,'Pedro','2026-12-10'),T1('gasto',500,'Luis','2026-12-10'),T1('ingreso',300,'Pago tarjeta','2026-12-12')]).map(x=>x&&x.sure),[true,true,true],'lo que se compensa tampoco se repite');
+eq(C.findDups({v:{id:'v',k:'inv',n:'Broker',base:1,f:'2026-12-01'},m:{id:'m',k:'move',rk:'inv',ref:'v',a:300,f:'2026-12-10',s:'Mi Nombre'}},[T1('gasto',300,'Mi Nombre','2026-12-10')])[0].sure,true,'aporte con el mismo nombre de la foto');
+const RS = {p:PZ('p','Me devolvieron',126,'Taller','2026-12-21',{s:'Marta R',sp:{a:200,i:0}}), g:{id:'g',k:'tx',t:'ingreso',a:70,d:'Regalo',c:'Regalos',s:'Marta R',f:'2026-12-21',u:1,sp:{a:200,i:1}}};
+eq(C.findDups(RS,[T1('ingreso',200,'Marta R','2026-12-21'),T1('ingreso',70,'Marta R','2026-12-21')]).map(x=>x&&x.sure),[true,null],'un monto dividido se reconoce entero');
+eq(['Rosa M Peralta','Zelle Transfer 123','Restaurant Bar','Materiales del Sur','KFC'].map(d => !!C.looksPerson({d,...C.classify(d)})),[true,true,false,false,false],'reconoce personas sin IA');
 // Actualizar nunca borra: datos creados con cada versión publicada deben abrirse completos y dar los mismos totales.
 // Al publicar una versión que cambie los datos, agrega aquí un archivo hecho con ella. Los viejos no se tocan.
-for (const v of ['f9e07e9','80b57f0','916c6a9','b30bf12','069b594','e2d5e26','c859d2e']) {
+for (const v of ['f9e07e9','80b57f0','916c6a9','b30bf12','069b594','e2d5e26','c859d2e','compensa']) {
   const raw = read(`tests/versiones/${v}.json`), o = JSON.parse(raw), R = JSON.parse(raw).R, m = C.month(R,'2026-12');
   eq({inc:m.inc,exp:m.exp,free:m.free,debe:C.sum(C.live(R,'debt'), d => C.debtLeft(R,d))}, o.total, `versión ${v}: mismos totales`);
   C.tips(R,'2026-12-25'); C.fixDue(R,'2026-12-25'); C.targets(R); C.byCur(R,'2026-12'); eq(R, o.R, `versión ${v}: abrir no cambia nada`);

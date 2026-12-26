@@ -58,7 +58,8 @@ const btn = (a, t, c = '', d = '') => `<button type="button" class="b ${c}" data
 const bar = (x, of, c = '') => `<div class="bar ${c}"><i style="width:${of > 0 ? Math.max(0,Math.min(100, x/of*100)) : 0}%"></i></div>`;
 const empty = (i, h, p, b) => `<div class="empty">${ico(i)}<h3>${h}</h3><p>${p}</p>${b}</div>`;
 
-const txRow = (x, noDate) => `<button type="button" class="row" data-a="tx" data-id="${esc(x.id)}"><span class="ic ${x.t}">${ico(x.t === 'ingreso' ? 'plus' : x.c)}</span><span class="g"><b>${esc(x.d)}</b><small>${esc(x.c)}${noDate === true ? '' : ` · ${C.dName(x.f)}`}${x.main !== undefined ? ` · ≈ ${M(x.main)}` : x.o ? ` · ${esc(C.money(x.o.a, x.o.c))}` : ''}</small></span><span class="amt ${x.t}">${x.t === 'ingreso' ? '+' : '−'}${x.main !== undefined ? esc(C.money(x.a, x.o.c)) : M(x.a)}</span></button>`;
+const rows = m => [...m.tx, ...m.paso];
+const txRow = (x, noDate) => `<button type="button" class="row" data-a="tx" data-id="${esc(x.id)}"><span class="ic ${x.t}">${ico(x.t === 'ingreso' ? 'plus' : x.t === 'paso' ? 'repeat' : x.c)}</span><span class="g"><b>${esc(x.d)}</b><small>${esc(x.c)}${noDate === true ? '' : ` · ${C.dName(x.f)}`}${x.main !== undefined ? ` · ≈ ${M(x.main)}` : x.o ? ` · ${esc(C.money(x.o.a, x.o.c))}` : ''}</small></span><span class="amt ${x.t}">${x.t === 'paso' ? ['−','','+'][C.PASO[x.c]+1] ?? '' : x.t === 'ingreso' ? '+' : '−'}${x.main !== undefined ? esc(C.money(x.a, x.o.c)) : M(x.a)}</span></button>`;
 const byDate = (a,b) => a.f === b.f ? b.u - a.u : a.f < b.f ? 1 : -1;
 const monthNav = () => `<div class="mnav"><button type="button" data-a="mes" data-n="-1" aria-label="Mes anterior">${ico('left')}</button><b>${C.mName(cur,1)}</b><button type="button" data-a="mes" data-n="1" aria-label="Mes siguiente" ${cur >= C.ym(C.ymd()) ? 'disabled' : ''}>${ico('right')}</button></div>`;
 const PAIRS = [[['plan','Plan'],['movimientos','Gastos'],['metas','Metas']],[['ahorros','Ahorros'],['inversiones','Inversiones']]];
@@ -69,7 +70,7 @@ const head = (t, extra = '') => `<header class="top"><h1>${t}</h1>${extra}<butto
 let part = '', daySel = 0, sumOpen = false, moreCats = false, allCats = false;
 function donut(m) {
   const parts = [['Inversiones',m.inv,'--s1'],['Gastos',m.exp,'--s2'],['Ahorros',m.goal,'--s3'],['Deudas',m.debt,'--s4']].filter(p => p[1] > 0);
-  const out = C.sum(parts, p => p[1]), tot = Math.max(m.inc, out);
+  const out = C.sum(parts, p => p[1]), tot = Math.max(C.r2(m.inc + (m.back||0)), out);
   if (!tot) return `<p class="mute">Cuando agregues movimientos verás aquí a dónde va tu dinero.</p>`;
   if (tot > out) parts.push(['Disponible', C.r2(tot-out), '--rest']);
   const r = 42, L = 2*Math.PI*r, on = parts.find(p => p[0] === part); let at = 0;
@@ -100,8 +101,8 @@ const V = {
     const m = C.month(R,cur), now = C.ymd(), isCur = C.ym(now) === cur, dl = C.live(R,'debt'), due = dl.filter(d => C.debtDue(R,d).need > 0);
     const pl = C.plan(R,cur), fx = isCur ? C.fixDue(R) : [], fxOut = C.sum(fx.filter(e => e.x.t === 'gasto' && C.ym(e.f) === cur), e => C.fixAmt(R,e.x)), need = isCur ? C.r2(C.sum(due, d => C.debtDue(R,d).need) + pl.pend + fxOut) : 0, wl = [due.length && 'cuotas', pl.pend && 'ahorro', fxOut && 'gastos fijos'].filter(Boolean), what = wl.length > 1 ? wl.slice(0,-1).join(', ') + ' y ' + wl.at(-1) : wl[0], day = +now.slice(8,10), dm = C.daysIn(cur), left = dm - day + 1, per = C.r2((m.free - need)/left);
     const owe = C.sum(dl, d => Math.max(0,C.debtLeft(R,d))), sv = C.sum(C.live(R,'goal'), g => C.goalHas(R,g)), iv = C.sum(C.live(R,'inv'), i => C.invVal(R,i));
-    const ts = isCur ? C.tips(R).slice(0,3) : [], last = [...m.tx].sort(byDate).slice(0,5), nm = S().name;
-    const lines = [['+','Ingresos',m.inc],['−','Gastos',m.exp],['−','Pagos de deudas',m.debt],['−','Ahorro',m.goal],['−','Inversión',m.inv]];
+    const ts = isCur ? C.tips(R).slice(0,3) : [], last = rows(m).sort(byDate).slice(0,5), nm = S().name;
+    const lines = [['+','Ingresos',m.inc],['−','Gastos',m.exp],['−','Pagos de deudas',m.debt],['−','Ahorro',m.goal],['−','Inversión',m.inv], ...(m.back ? [[m.back < 0 ? '−' : '+','Devuelto y pagado por otros',Math.abs(m.back)]] : [])];
     return `${head(nm ? `Hola, ${esc(nm)}` : 'Tu resumen', monthNav())}
     <section class="hero"><p>${isCur ? 'Disponible este mes' : `Lo que quedó en ${C.mName(cur)}`}</p><div class="big">${M(m.free)}</div>
       <p class="sub">${!m.inc ? 'Agrega tu ingreso del mes para completar esta cuenta.' : !isCur ? `De ${M(m.inc)} que entraron.` : m.free < 0 ? 'Este mes está saliendo más de lo que entra.' : need > m.free ? `Ojo: faltan ${M(need)} para ${what} y no alcanza.` : `Puedes gastar ${M(per)} al día${need ? `, ya apartando ${M(need)} para ${what}` : ''}.`}</p>
@@ -167,8 +168,8 @@ async function ensureRate() { const s = S(); if (!autoRate()) return; await Rate
 const dayRate = f => { const s = S(), g = autoRate() && s.src !== 'mano' && Rates.at(s.src,f); return g ? {r:g.r, s:s.src} : s.rate > 0 ? {r:s.rate, s:'mano'} : null; };
 // Resumen del mes por moneda: solo aparece si hubo algo en la segunda
 function curCard() {
-  const d = C.byCur(R,cur); if (!d.any) return ''; const s = S(), now = cur === C.ym(C.ymd()), rows = [['inc','Entró'],['exp','Gastos'],['put','Deudas y ahorro'],['left','Quedó']];
-  const col = (t, o, f, eq) => `<div class="curb"><h3>${t}</h3>${rows.filter(([k]) => k !== 'put' || o.put).map(([k,n]) => `<div class="ln ${k === 'left' ? 'tot' : ''}"><span>${n}</span><span><b>${f(o[k])}</b>${eq ? `<small>≈ ${M(eq[k])}</small>` : ''}</span></div>`).join('')}</div>`;
+  const d = C.byCur(R,cur); if (!d.any) return ''; const s = S(), now = cur === C.ym(C.ymd()), rows = [['inc','Entró'],['exp','Gastos'],['put','Deudas y ahorro'],['back','Se compensa'],['left','Quedó']];
+  const col = (t, o, f, eq) => `<div class="curb"><h3>${t}</h3>${rows.filter(([k]) => !['put','back'].includes(k) || o[k]).map(([k,n]) => `<div class="ln ${k === 'left' ? 'tot' : ''}"><span>${n}</span><span><b>${f(o[k])}</b>${eq ? `<small>≈ ${M(eq[k])}</small>` : ''}</span></div>`).join('')}</div>`;
   return `<section class="card full"><div class="hd"><h2>Por moneda</h2>${btn('ir','Ver gastos','link','data-v="movimientos"')}</div><div class="curg">${col(`En ${esc(curN(s.cur))}`,d.a,M)}${col(`En ${esc(curN(s.cur2))}`,d.b,B2,d.bA)}</div>${now && d.b.left > 0 && s.rate > 0 ? `<p class="mute">A la tasa de hoy (${B2(s.rate)}), lo que quedó en ${esc(curN(s.cur2))} vale ${M(C.r2(d.b.left/s.rate))}.</p>` : ''}</section>`;
 }
 function curTotals() {
@@ -265,7 +266,7 @@ function fixPlan() {
 }
 const ideaList = l => `<h3 class="day">Estos parecen fijos</h3>${l.map(({key,x}) => `<div class="row"><span class="ic ${x.t}">${ico(x.t === 'ingreso' ? 'plus' : x.c)}</span><span class="g"><b>${esc(x.d)}</b><small>${M(x.a)} al mes</small></span>${btn('fijoidea','Agregar','sm dark',`data-id="${esc(x.id)}"`)}<button type="button" class="del" data-a="fijoideano" data-n="${esc(key)}" aria-label="No es fijo">${ico('x')}</button></div>`).join('')}`;
 function txList(m) {
-  const q = C.norm(find), l = m.tx.filter(x => (!only || x.t === only) && (!q || C.norm(x.d+' '+x.c).includes(q))).sort(byDate); let d = '';
+  const q = C.norm(find), l = rows(m).filter(x => (!only || x.t === only) && (!q || C.norm(x.d+' '+x.c).includes(q))).sort(byDate); let d = '';
   return l.map(x => { const h = x.f !== d ? `<h3 class="day">${x.f === C.ymd() ? 'Hoy' : C.dName(x.f)}</h3>` : ''; d = x.f; return h + txRow(x, true); }).join('') || (q || only ? '<p class="mute">Nada coincide con esa búsqueda.</p>' : empty('list',`Sin movimientos en ${C.mName(cur)}`,'Agrega uno a mano, escribe varios de una vez o sube una foto.',btn('nuevo','Agregar','dark')));
 }
 // Historial de una sola deuda, meta o inversión
@@ -399,22 +400,24 @@ function topCats(sel) {
   const all = Object.keys(C.CATS), n = {}; for (const x of C.live(R,'tx')) if (x.t === 'gasto') n[x.c] = (n[x.c]||0) + 1;
   const l = [...all].sort((a,b) => (n[b]||0) - (n[a]||0)).slice(0,6); if (sel && !l.includes(sel)) l[5] = sel; return l;
 }
-const chips = (t, sel) => (t === 'ingreso' ? C.INCATS : moreCats ? Object.keys(C.CATS) : topCats(sel)).map(c => `<button type="button" class="chip" data-a="cat" data-c="${c}" aria-pressed="${c === sel}">${t === 'ingreso' ? '' : ico(c)}${c}</button>`).join('') + (t === 'ingreso' || moreCats ? '' : '<button type="button" class="chip more" data-a="mascats">Ver todas</button>');
+const chips = (t, sel) => (t === 'paso' ? Object.keys(C.PASO) : t === 'ingreso' ? C.INCATS : moreCats ? Object.keys(C.CATS) : topCats(sel)).map(c => `<button type="button" class="chip" data-a="cat" data-c="${c}" aria-pressed="${c === sel}">${t !== 'gasto' ? '' : ico(c)}${c}</button>`).join('') + (t !== 'gasto' || moreCats ? '' : '<button type="button" class="chip more" data-a="mascats">Ver todas</button>');
 let draft = {};
+const QN = {gasto:'¿En qué?', ingreso:'¿De dónde viene?', paso:'¿Con quién o por qué?'};
 function txSheet(x, t0) {
   moreCats = false; draft = x ? {...x, picked:true} : {t:t0 || 'gasto', c:'', f:cur === C.ym(C.ymd()) ? C.ymd() : `${cur}-${C.daysIn(cur)}`};
   open(x ? 'Editar movimiento' : t0 ? 'Agregar ingreso' : 'Agregar', `${x ? '' : `<div class="ways">${btn('foto',ico('cam')+`<span>Subir foto<small>${t0 === 'ingreso' ? 'Recibo o depósito' : 'Factura o captura'}</small></span>`)}${btn('varios',ico('text')+`<span>Escribir varios<small>${t0 === 'ingreso' ? 'sueldo 900, venta 40' : 'café 5, uber 12'}</small></span>`)}</div>`}
-  <div class="seg full">${['gasto','ingreso'].map(t => `<button type="button" data-a="tipo" data-t="${t}" aria-pressed="${draft.t === t}">${t === 'gasto' ? 'Gasto' : 'Ingreso'}</button>`).join('')}</div>
+  <div class="seg full">${[['gasto','Gasto'],['ingreso','Ingreso'],['paso','Se compensa']].map(([t,n]) => `<button type="button" data-a="tipo" data-t="${t}" aria-pressed="${draft.t === t}">${n}</button>`).join('')}</div><p class="mute" id="t-h" ${draft.t === 'paso' ? '' : 'hidden'}>Dinero que te devolvieron, que pagaste por alguien o que cambió de cuenta. No cuenta como ingreso ni gasto.</p>
   ${moneyIn('t', x ? (x.o ? x.o.a : x.a) : '', x?.o && {...x.o, id:x.id}, {two:x ? !!x.o : lastTwo(), mix:!x})}
-  ${F('t-d',draft.t === 'ingreso' ? '¿De dónde viene?' : '¿En qué?',I('t-d',x?.d,'maxlength="60" autocomplete="off"'))}
-  <div class="f"><span class="lb">Categoría</span><div class="chips">${chips(draft.t,draft.c)}</div></div>
-  ${F('t-f','Fecha',I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r','¿Se repite?',cadaSel('t-r','','No, solo esta vez'))}${foot('Guardar',x?.id)}`, () => {
+  ${F('t-d',QN[draft.t],I('t-d',x?.d,'maxlength="60" autocomplete="off"'))}
+  <div class="f"><span class="lb" id="t-l">${draft.t === 'paso' ? '¿Qué pasó?' : 'Categoría'}</span><div class="chips">${chips(draft.t,draft.c)}</div></div>
+  ${F('t-f','Fecha',I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.k === 'paso' || x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r','¿Se repite?',cadaSel('t-r','','No, solo esta vez'))}${foot('Guardar',x?.id)}`, () => {
     const raw = amount('t-a'); if (!raw) return fail('Escribe un monto mayor que cero.');
     if (!val('t-f')) return fail('Elige una fecha.');
-    const c = draft.c || C.guess(val('t-d'),R,draft.t), it = {id:x?.id || C.uid(), k:'tx', t:draft.t, d:val('t-d') || c, c, f:val('t-f')};
-    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s;
+    const ps = draft.t === 'paso'; if (ps && !draft.c) return fail('Elige qué pasó.');
+    const c = draft.c || C.guess(val('t-d'),R,draft.t), it = {id:x?.id || C.uid(), k:ps ? 'paso' : 'tx', t:draft.t, d:val('t-d') || c, c, f:val('t-f')};
+    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s; if (x?.sp) it.sp = x.sp;
     if (!putMoney(it, raw, !x)) return false;
-    const cada = val('t-r'), fx = cada && {id:C.uid(), k:'fix', t:it.t, n:it.d, a:mix ? C.r2(it.a + RX.extra.a) : C.r2(raw), c, cada, dia:+it.f.slice(8,10), f:C.nextDate(it.f,cada), ...(two ? {two:1} : mix ? {mix:1} : {})};
+    const cada = ps ? '' : val('t-r'), fx = cada && {id:C.uid(), k:'fix', t:it.t, n:it.d, a:mix ? C.r2(it.a + RX.extra.a) : C.r2(raw), c, cada, dia:+it.f.slice(8,10), f:C.nextDate(it.f,cada), ...(two ? {two:1} : mix ? {mix:1} : {})};
     save(it, ...(RX.extra ? [RX.extra] : []), ...(fx ? [fx] : [])); if (C.ym(it.f) !== cur && !x) cur = C.ym(it.f); done(fx ? `Guardado. El próximo te lo proponemos el ${C.dName(fx.f)}` : 'Guardado');
   });
   paintRate();
@@ -438,23 +441,62 @@ async function review(l, note = '', many) {
   if (l.some(x => x.two)) await ensureRate();
   const seen = new Set(); C.findDups(R,l).forEach((d,i) => {
     const x = l[i], k = [x.t,x.a,x.f,C.norm(x.d)].join('|'); x.dup = d;
+    if (x.photo && !x.to) { // transferencias: usa lo que ya respondió para ese nombre, o pregunta
+      const p = x.clase ? ['persona','cuenta_propia'].includes(x.clase) : C.looksPerson(x) || x.t === 'ingreso' && !/sueldo|salario|nomina|quincena|venta/i.test(x.d), kn = (p || x.clase === 'pago_tarjeta' || x.clase === 'devolucion') && C.known(R,x);
+      if (kn) { x.to = kn; x.sure = true; } else if (x.clase === 'devolucion') { if (x.t === 'ingreso') { x.back = 1; x.sure = true; } } else if (x.clase === 'pago_tarjeta' && !C.live(R,'debt').length) { x.to = 'paso|Entre mis cuentas'; x.sure = true; } else if (p || x.clase === 'pago_tarjeta') { x.who = 1; x.sure = false; }
+    }
     if (!d && seen.has(k)) x.twice = many ? 2 : 1; seen.add(k); // dos veces en la misma foto; si son varias fotos, casi seguro se solapan
   });
   const ask = l.filter(x => x.dup && !x.dup.sure).slice(0,8); qs = {l, note, dups:ask, all:ask.length, todo:[], i:0}; dupAsk();
 }
 // Mismo monto, pero cambia el nombre o la fecha: se pregunta en vez de adivinar
 function dupAsk() {
-  const x = qs.dups[0]; if (!x) return askCats();
+  const x = qs.dups[0]; if (!x) { qs.pairs = C.matches(qs.l).slice(0,8); return pairAsk(); }
   const mon = esc(C.money(x.a, x.two ? S().cur2 : S().cur)), card = (h, n, f) => `<div><small>${h}</small><b>${esc(n)}</b><span>${mon}</span><small>${f}</small></div>`;
   open(qs.all > 1 ? `¿Es el mismo? ${qs.all - qs.dups.length + 1} de ${qs.all}` : '¿Es el mismo?', `<p class="mute">Encontré algo muy parecido que ya registraste.</p><div class="same">${card('En la foto', x.d, x.nof ? 'Sin fecha' : C.dName(x.f))}${card('Ya registrado', x.dup.label, C.dName(x.dup.f))}</div>${btn('dupsi','Sí, no lo guardes otra vez','dark full')}${btn('dupno','No, es otro','full')}`);
 }
+// Entró y salió el mismo monto en pocos días
+function pairAsk() {
+  const p = qs.pairs[0]; if (!p) return askCats(); const [x,y] = p.map(i => qs.l[i]), mon = z => esc(C.money(z.a, z.two ? S().cur2 : S().cur));
+  open('¿Se compensan?', `<p class="mute">Entró y salió el mismo monto en pocos días.</p><div class="same">${[['Entró',x],['Salió',y]].map(([h,z]) => `<div><small>${h}</small><b>${esc(z.d)}</b><span>${mon(z)}</span><small>${C.dName(z.f)}</small></div>`).join('')}</div>${btn('parsi','Sí, uno compensa al otro','dark full')}${btn('parno','No, son cosas distintas','full')}<p class="mute">Si se compensan, quedan anotados sin sumar como ingreso ni gasto.</p>`);
+}
+function pairDone(yes) {
+  if (!qs?.pairs) return; const [x,y] = qs.pairs.shift().map(i => qs.l[i]);
+  if (yes) { const same = C.similar(x.d,y.d); x.to = same ? 'paso|Me devolvieron' : 'paso|Era para otra persona'; y.to = same ? 'paso|Compra devuelta' : 'paso|Pagué por alguien'; x.sure = y.sure = true; x.who = y.who = 0; } pairAsk();
+}
+const wkey = x => x.t + '|' + C.norm(x.d) + (x.solo ? '|' + x.solo : '');
 function askCats() {
-  const {l, note} = qs, names = new Map(); for (const x of l) if (x.sure === false && !x.dup) { const k = C.norm(x.d); if (!names.has(k)) names.set(k,x); }
-  const todo = [...names.values()].sort((a,b) => b.a-a.a).slice(0,8);
+  const {l, note} = qs, names = new Map(); for (const x of l) { if (x.back && !x.to) x.to = 'paso|Me devolvieron'; if (x.sure === false && !x.dup && x.twice !== 2) { const k = wkey(x); if (!names.has(k)) names.set(k,x); } }
+  const todo = [...names.values()].sort((a,b) => !!b.who - !!a.who || b.a-a.a).slice(0,15);
   if (todo.length) { qs = {l, note, todo, i:0}; question(); } else { qs = null; list(l, note); }
 }
+// Dinero de o para una persona: se pregunta qué fue. Las cuentas propias salen por su nombre.
+const ownAcc = () => [...C.live(R,'inv'), ...C.live(R,'goal'), ...C.live(R,'debt')];
+function whoAsk(x, n) {
+  const inn = x.t === 'ingreso', cur = x.two ? S().cur2 : S().cur, g = qs.l.filter(y => wkey(y) === wkey(x) && !y.dup && y.twice !== 2), c = (v, t, i) => `<button type="button" class="chip" data-a="que" data-c="${esc(v)}">${i ? ico(i) : ''}${esc(t)}</button>`, sec = (h, b) => b ? `<div class="f"><span class="lb">${h}</span><div class="chips">${b}</div></div>` : '';
+  open(n > 1 ? `Pregunta ${qs.i+1} de ${n}` : 'Una pregunta', `<div class="q"><span class="ic">${ico('ask')}</span><p>${inn ? '¿Qué fue este dinero que recibiste?' : '¿Qué fue este dinero que enviaste?'}</p><h3>${esc(x.d)}</h3><b>${esc(C.money(C.sum(g, y => y.a), cur))}</b> <small>${g.length > 1 ? `${g.length} movimientos: ${g.slice(0,6).map(y => esc(C.money(y.a,cur))).join(', ')}${g.length > 6 ? '…' : ''}` : C.dName(x.f)}</small></div>
+  ${inn ? sec('Es ingreso mío', C.INCATS.map(k => c('ingreso|'+k,k)).join('')) + sec('No es ingreso', ['Me devolvieron','Era para otra persona','Entre mis cuentas'].map(k => c('paso|'+k,k)).join('')) : sec('Es gasto mío', Object.keys(C.CATS).map(k => c('gasto|'+k,k,k)).join('')) + sec('No es gasto', ['Pagué por alguien','Entre mis cuentas'].map(k => c('paso|'+k,k)).join('')) + sec('Lo pasé a', ownAcc().map(a => c('move|'+a.id,a.n,a.k)).join(''))}
+  ${g.length > 1 ? btn('sueltos','No todos fueron lo mismo','full') : btn('partir','Una parte fue una cosa y otra parte otra','full')}${btn('que','No sé, déjalo en Otros','link full',`data-c="${inn ? 'ingreso|Otros ingresos' : 'gasto|Otros'}"`)}`);
+}
+function whoSet(v) {
+  if (!qs?.todo.length) return; const x = qs.todo[qs.i], k = wkey(x);
+  for (const y of qs.l) if (wkey(y) === k) { y.to = v; y.sure = true; } nextQ();
+}
+// "No todos fueron lo mismo": se pregunta uno por uno
+function whoSplit() {
+  const x = qs.todo[qs.i], g = qs.l.filter(y => wkey(y) === wkey(x) && !y.dup && y.twice !== 2); g.forEach((y,i) => { y.solo = i+1; }); qs.todo.splice(qs.i,1,...g); question();
+}
+// 200 = 130 que me devolvieron + 70 de regalo
+function partSheet() {
+  const x = qs.todo[qs.i], inn = x.t === 'ingreso', opts = [...(inn ? C.INCATS : Object.keys(C.CATS)).map(k => [`${x.t}|${k}`,k]), ...(inn ? ['Me devolvieron','Era para otra persona'] : ['Pagué por alguien']).map(k => ['paso|'+k,k])], sel = (id, d) => `<select id="${id}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${v === d ? 'selected' : ''}>${t}</option>`).join('')}</select>`, cur = x.two ? S().cur2 : S().cur;
+  open('Dividir en dos', `<p class="mute">${esc(x.d)}: ${esc(C.money(x.a,cur))}</p>${F('q-a',`Una parte (${esc(curN(cur))})`,N('q-a'))}${F('q-1','Fue',sel('q-1',inn ? 'paso|Me devolvieron' : 'paso|Pagué por alguien'))}${F('q-2','El resto fue',sel('q-2',inn ? 'ingreso|Regalos' : 'gasto|Otros'))}${foot('Listo')}`, () => {
+    const a = amount('q-a'); if (!a || a >= x.a) return fail(`Escribe un monto menor que ${C.money(x.a,cur)}.`);
+    const y = {...x, a:C.r2(x.a - a), to:val('q-2'), sure:true, sp:{a:x.a, i:1}}; Object.assign(x, {sp:{a:x.a, i:0}, a:C.r2(a), to:val('q-1'), sure:true}); qs.l.splice(qs.l.indexOf(x)+1,0,y); nextQ();
+  });
+}
+const nextQ = () => { if (++qs.i < qs.todo.length) question(); else { const {l, note} = qs; qs = null; list(l, note); } };
 function question() {
-  const x = qs.todo[qs.i], n = qs.todo.length, all = x.t === 'ingreso' ? C.INCATS : Object.keys(C.CATS), top = x.opts || [], c = k => `<button type="button" class="chip" data-a="resp" data-c="${k}">${x.t === 'ingreso' ? '' : ico(k)}${k}</button>`;
+  const x = qs.todo[qs.i], n = qs.todo.length; if (x.who) return whoAsk(x,n); const all = x.t === 'ingreso' ? C.INCATS : Object.keys(C.CATS), top = x.opts || [], c = k => `<button type="button" class="chip" data-a="resp" data-c="${k}">${x.t === 'ingreso' ? '' : ico(k)}${k}</button>`;
   open(n > 1 ? `Pregunta ${qs.i+1} de ${n}` : 'Una pregunta', `<div class="q"><span class="ic">${ico('ask')}</span><p>¿En qué categoría va?</p><h3>${esc(x.d)}</h3><b>${esc(C.money(x.a, x.two ? S().cur2 : S().cur))}</b> <small>${C.dName(x.f)}</small></div>
   ${top.length ? `<div class="f"><span class="lb">Puede ser</span><div class="chips big">${top.map(c).join('')}</div></div><div class="f"><span class="lb">Otra</span><div class="chips">${all.filter(k => !top.includes(k) && k !== 'Otros').map(c).join('')}</div></div>` : `<div class="chips">${all.filter(k => k !== 'Otros').map(c).join('')}</div>`}
   ${btn('resp','No sé, déjalo en Otros','link full',`data-c="${x.t === 'ingreso' ? 'Otros ingresos' : 'Otros'}"`)}`);
@@ -462,7 +504,7 @@ function question() {
 function answer(c) {
   if (!qs) return; const x = qs.todo[qs.i], k = C.norm(x.d);
   for (const y of qs.l) if (y.t === x.t && C.norm(y.d) === k) { y.c = c; y.sure = true; }
-  if (++qs.i < qs.todo.length) question(); else { const {l, note} = qs; qs = null; list(l, note); }
+  nextQ();
 }
 let rev = [];
 function list(l, note = '', force) {
@@ -473,13 +515,15 @@ function list(l, note = '', force) {
   if (rev.some(x => x.two)) note += `<p class="mute">Los montos en ${esc(curN(st.cur2))} se pasan a ${st.cur} con la tasa ${st.src === 'mano' || !autoRate() ? 'que escribiste' : SRC[st.src]} de cada fecha.</p>`;
   open('Revisa antes de guardar', `${note}<div id="rev">${rev.map((x,i) => `<fieldset><label class="ck"><input type="checkbox" id="r${i}-on" ${x.on ? 'checked' : ''}><span>${x.on ? 'Incluir' : `${esc(x.d)} · ${esc(C.money(x.a, x.two ? st.cur2 : st.cur))}`}</span></label>${x.dup ? `<small class="tag warn">Ya registrado: ${esc(x.dup.label)}, ${C.dName(x.dup.f)}</small>` : x.twice ? '<small class="tag warn">Sale dos veces en lo que subiste</small>' : ''}${x.sure === false && x.on ? '<small class="tag warn">Revisa la categoría</small>' : ''}${x.odd ? `<small class="tag warn">Está en ${esc(x.odd)}: revisa el monto</small>` : ''}
     <div class="two">${I(`r${i}-d`,x.d,'aria-label="Descripción" maxlength="60"')}${N(`r${i}-a`,x.a,'aria-label="Monto"')}</div>
-    <div class="three"><select id="r${i}-c" aria-label="Categoría">${[['gasto',Object.keys(C.CATS)],['ingreso',C.INCATS]].map(([t,cs]) => `<optgroup label="${t === 'gasto' ? 'Gasto' : 'Ingreso'}">${cs.map(c => `<option value="${t}|${c}" ${t === x.t && c === x.c ? 'selected' : ''}>${c}</option>`).join('')}</optgroup>`).join('')}</select>${I(`r${i}-f`,x.f,`type="date" aria-label="Fecha" max="${C.ymd()}"`)}${st.cur2 ? `<select id="r${i}-m" aria-label="Moneda"><option value="${st.cur}">${curN(st.cur)}</option><option value="${st.cur2}" ${x.two ? 'selected' : ''}>${curN(st.cur2)}</option></select>` : ''}</div></fieldset>`).join('')}</div>${foot('Guardar')}`, () => {
+    <div class="three"><select id="r${i}-c" aria-label="Categoría">${[['Gasto',Object.keys(C.CATS).map(c => ['gasto|'+c,c])],['Ingreso',C.INCATS.map(c => ['ingreso|'+c,c])],['Se compensa',Object.keys(C.PASO).map(c => ['paso|'+c,c])],['Lo pasé a',ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === (x.to || `${x.t}|${x.c}`) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>${I(`r${i}-f`,x.f,`type="date" aria-label="Fecha" max="${C.ymd()}"`)}${st.cur2 ? `<select id="r${i}-m" aria-label="Moneda"><option value="${st.cur}">${curN(st.cur)}</option><option value="${st.cur2}" ${x.two ? 'selected' : ''}>${curN(st.cur2)}</option></select>` : ''}</div></fieldset>`).join('')}</div>${foot('Guardar')}`, () => {
     const items = [];
     for (const i of rev.keys()) {
       if (!sheet.querySelector(`#r${i}-on`).checked) continue;
       const a = amount(`r${i}-a`), [t,c] = val(`r${i}-c`).split('|'); if (!a || !val(`r${i}-f`)) return fail(`Revisa el monto y la fecha de “${val(`r${i}-d`)}”.`);
-      const it = {id:C.uid(), k:'tx', t, d:val(`r${i}-d`) || c, c, f:val(`r${i}-f`)}; if (rev[i].d && C.norm(rev[i].d) !== C.norm(it.d)) it.s = rev[i].d; // nombre de la foto, para reconocerlo si vuelve a salir
+      const mv = t === 'move' && R[c], it = {id:C.uid(), k:mv ? 'move' : t === 'paso' ? 'paso' : 'tx', t, d:val(`r${i}-d`) || c, c, f:val(`r${i}-f`)}; if (rev[i].sp && Math.abs(a - rev[i].a) < .01) it.sp = rev[i].two ? {...rev[i].sp, o:rev[i].sp.a} : rev[i].sp; if (rev[i].d && C.norm(rev[i].d) !== C.norm(it.d)) it.s = rev[i].d; // nombre de la foto, para reconocerlo si vuelve a salir
       if (!setAmt(it, a, !!st.cur2 && val(`r${i}-m`) === st.cur2)) return fail(`No encontré la tasa del ${C.dName(it.f)}. Escríbela en Ajustes, en “Tasa a mano”.`);
+      if (it.sp?.o) it.sp = {...it.sp, a:C.r2(it.sp.o / it.o.r)};
+      if (mv) { Object.assign(it, {rk:mv.k, ref:mv.id, t:Date.now(), s:it.s || it.d}); delete it.d; delete it.c; if (rev[i].t === 'ingreso') it.a = -it.a; }
       items.push(it);
     }
     if (!items.length) return fail('Marca al menos uno.');
@@ -499,6 +543,7 @@ const photos = (files, t) => reading(async say => {
   if (!l.length) throw new Error('No encontré montos en la foto. Prueba con más luz o más de cerca.');
   // Si estaba anotando un ingreso, la foto es de un ingreso
   if (t === 'ingreso' && (l.length === 1 || !AI.getKey())) for (const x of l) if (x.t !== t) Object.assign(x, {t, opts:[]}, C.classify(x.d,R,t));
+  for (const x of l) x.photo = !!x.clase || l.length > 1;
   if (l.some(x => x.two)) await ensureRate();
   return () => review(l, AI.getKey() ? '' : NOAI, files.length > 1);
 }, btn('foto','Probar otra foto','dark') + btn('nuevo','Agregar a mano','',t === 'ingreso' ? 'data-t="ingreso"' : ''));
@@ -676,13 +721,13 @@ const A = {
   ir: d => go(d.v), mes: d => { cur = C.addM(cur,+d.n); daySel = 0; part = ''; render(); }, nuevo: d => txSheet(null, d.t), varios: manySheet, cerrar: close,
   foto: () => { pick = {kind:'tx', t:sheet.open && $('#t-a') ? draft.t : ''}; $('#file').click(); },
   fotoform: d => { const typed = {}; if (sheet.open) for (const el of sheet.querySelectorAll('input,select')) if (el.id) typed[el.id] = el.value; pick = {kind:d.k, ref:d.id || '', s:d.s || '', typed, t:draft.t}; $('#file').click(); }, historial: d => histSheet(d.k, +d.n || 100), tx: d => txSheet(R[d.id]), solo: d => { only = d.k; render(); },
-  tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = d.t === 'ingreso' ? '¿De dónde viene?' : '¿En qué?'; for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); autoCat(); },
+  tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = QN[d.t]; if ($('#t-l')) { $('#t-l').textContent = d.t === 'paso' ? '¿Qué pasó?' : 'Categoría'; $('#t-h').hidden = d.t !== 'paso'; const r = $('#t-r')?.closest('.f'); if (r) r.style.display = d.t === 'paso' ? 'none' : ''; } for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); autoCat(); },
   cat: d => { draft.c = d.c; draft.picked = true; paintCats(); },
   deuda: d => debtSheet(R[d.id]), pagar: d => moveSheet(d.id,'pago'), cargo: d => moveSheet(d.id,'cargo'), meses: d => { openDebt = openDebt === d.id ? '' : d.id; render(); },
   meta: d => goalSheet(R[d.id]), mover: d => moveSheet(d.id,d.s), inv: d => invSheet(R[d.id]), valor: d => valueSheet(R[d.id]), limite: d => limitSheet(d.c), categoria: d => { const t = sheet.scrollTop, on = sheet.open && d.m; catSheet(d.c, d.m); if (on) sheet.scrollTop = t; }, ano: d => yearSheet(+d.y || undefined),
   catano: d => { const y = +d.y, now = C.ym(C.ymd()), ms = C.yearCats(R,y)[d.c]?.months || [], i = ms.findLastIndex(v => v > 0); catSheet(d.c, y === +now.slice(0,4) ? now : `${y}-${String((i < 0 ? 11 : i)+1).padStart(2,'0')}`); }, todascats: () => { allCats = true; render(); }, mascats: () => { moreCats = true; paintCats(); },
   parte: d => { part = part === d.n ? '' : d.n; $('#dona').innerHTML = donut(C.month(R,cur)); }, dia: d => { daySel = +d.n; $('#dias').innerHTML = daily(C.month(R,cur)); }, ajustes: settingsSheet,
-  resp: d => answer(d.c),
+  resp: d => answer(d.c), que: d => whoSet(d.c), sueltos: whoSplit, partir: partSheet, parsi: () => pairDone(true), parno: () => pairDone(false),
   dupsi: () => { qs.dups.shift(); dupAsk(); }, dupno: () => { qs.dups.shift().dup = null; dupAsk(); }, dupver: () => list(qs.l, qs.note, true), dupotro: () => again?.(),
   mon: d => { setCur(d.p, d.k); $(`#${d.p}-a`)?.focus(); }, tasa: d => { RX.src = d.k; RX.off = 0; if (d.k !== 'mano' && !Rates.ready(S().cur)) RX.tried = 0; paintRate(); if (d.k === 'mano') $('#rx-r')?.focus(); }, moneda: d => { curV = d.k; render(); },
   objetivo: d => targetSheet(R[d.id]), avanzar: d => targetPut(R[d.id]), ponen: d => moveSheet(d.id, d.s, null, +d.n),
@@ -716,7 +761,7 @@ const A = {
   todosi: () => { localStorage.removeItem(LS); AI.setKey(''); Drive.disconnect(); location.reload(); }
 };
 function paintCats() { const c = sheet.querySelector('.chips'); if (c) c.innerHTML = chips(draft.t, draft.c); }
-function autoCat() { if (!draft.picked) { draft.c = val('t-d') ? C.guess(val('t-d'),R,draft.t) : ''; } paintCats(); }
+function autoCat() { if (!draft.picked) { draft.c = draft.t === 'paso' ? draft.c : val('t-d') ? C.guess(val('t-d'),R,draft.t) : ''; } paintCats(); }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); A[b.dataset.a]?.(b.dataset); return; }

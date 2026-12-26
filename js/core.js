@@ -3,6 +3,8 @@
 // aparatos se combinan registro por registro y gana el más reciente.
 //   k:'tx'   gasto o ingreso    {t:'gasto'|'ingreso', a, d, c, f, o?:{a,c,r,s}}
 //            o = monto original en la segunda moneda, tasa usada y de dónde salió (oficial|paralelo|mano); a ya va convertido y no cambia
+//   k:'paso' dinero que se compensa: no es ingreso ni gasto, pero sí mueve lo disponible {t:'paso', c: una de PASO, a, d, f, o?}
+//            s = nombre en la foto; sp:{a,i} = parte i de un monto partido en dos (a = monto entero)
 //   k:'debt' deuda              {n, total, cuota, dia, tasa, f}
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
@@ -29,7 +31,10 @@ export const CATS = {
   'Educación': ['curso','universidad','colegio','libro','matricula','udemy','clase','escuela'],
   'Otros': []
 };
-export const INCATS = ['Sueldo','Trabajos extra','Ventas','Otros ingresos'];
+export const INCATS = ['Sueldo','Trabajos extra','Ventas','Regalos','Otros ingresos'];
+// 1 = entró, -1 = salió, 0 = solo cambió de cuenta
+export const PASO = {'Me devolvieron':1,'Era para otra persona':1,'Pagué por alguien':-1,'Compra devuelta':-1,'Entre mis cuentas':0};
+export const pasoA = x => r2((PASO[x.c] ?? 0) * x.a);
 export const SYM = {USD:'$',EUR:'€',VES:'Bs ',COP:'$',MXN:'$',ARS:'$',CLP:'$',PEN:'S/ ',BRL:'R$ ',GBP:'£',DOP:'RD$ '};
 export const MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
@@ -111,6 +116,7 @@ export const invLast = (R, i) => live(R,'val').filter(x => x.ref === i.id).sort(
 export function events(R, only = '') {
   const out = [], add = (s, x, h, p, a, o) => out.push({s, id:x.id, f:x.f, t:x.t > 0 ? x.t : x.u || 0, h, p, a, ...o});
   if (!only || only === 'tx') for (const x of live(R,'tx')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:x.t === 'ingreso' ? x.a : -x.a, c:x.t === 'ingreso' ? 'plus' : x.c});
+  if (!only || only === 'tx') for (const x of live(R,'paso')) out.push({s:'tx', id:x.id, f:x.f, t:x.u || 0, h:x.d, p:x.c, a:pasoA(x) || x.a, c:'repeat', plain:!PASO[x.c]});
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
     add(s, {...o, t:1}, o.n, s === 'debt' ? 'Deuda anotada' : s === 'goal' ? 'Ahorro creado' : 'Inversión anotada', s === 'debt' ? o.total : o.base || 0, {plain:1});
     if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? 'Valor con foto' : 'Valor a mano' : x.a < 0 ? 'Retiro' : 'Aporte', x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
@@ -147,15 +153,16 @@ export function debtDue(R, d, now = ymd()) {
 
 // El mes separado por moneda. a = lo que fue en la principal; b = lo que fue en la segunda, con su equivalente (…A)
 export function byCur(R, m) {
-  const c2 = settings(R).cur2, z = () => ({inc:0,exp:0,put:0}), o = {a:z(), b:z(), bA:z(), any:false};
+  const c2 = settings(R).cur2, z = () => ({inc:0,exp:0,put:0,back:0}), o = {a:z(), b:z(), bA:z(), any:false};
   const add = (k, x) => { const w = x.o && x.o.c === c2; if (w) { o.any = true; o.b[k] = r2(o.b[k] + (x.a < 0 ? -x.o.a : x.o.a)); o.bA[k] = r2(o.bA[k] + x.a); } else o.a[k] = r2(o.a[k] + x.a); };
   for (const x of live(R,'tx')) if (ym(x.f) === m) add(x.t === 'ingreso' ? 'inc' : 'exp', x);
   for (const x of live(R,'move')) if (ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del) add('put', x);
-  for (const k of ['a','b','bA']) o[k].left = r2(o[k].inc - o[k].exp - o[k].put); return o;
+  for (const x of live(R,'paso')) if (ym(x.f) === m && PASO[x.c]) add('back', PASO[x.c] < 0 ? {...x, a:-x.a} : x);
+  for (const k of ['a','b','bA']) o[k].left = r2(o[k].inc - o[k].exp - o[k].put + o[k].back); return o;
 }
 // Movimientos de una sola moneda. k:'a'|'b'; en 'b' los montos van en la segunda moneda y main guarda el equivalente
 export function onlyCur(R, m, k) {
-  const c2 = settings(R).cur2, is = x => !!x.o && x.o.c === c2, x = month(R,m), tx = x.tx.filter(t => is(t) === (k === 'b')).map(t => k === 'b' ? {...t, a:t.o.a, main:t.a} : t), o = {...x, tx, cats:{}, main:{}};
+  const c2 = settings(R).cur2, is = x => !!x.o && x.o.c === c2, x = month(R,m), pick = l => l.filter(t => is(t) === (k === 'b')).map(t => k === 'b' ? {...t, a:t.o.a, main:t.a} : t), tx = pick(x.tx), o = {...x, tx, paso:pick(x.paso), cats:{}, main:{}};
   for (const t of tx) if (t.t === 'gasto') { o.cats[t.c] = r2((o.cats[t.c]||0) + t.a); o.main[t.c] = r2((o.main[t.c]||0) + (t.main ?? t.a)); } return o;
 }
 export const hasTwo = R => { const c = settings(R).cur2; return !!c && live(R,'tx').some(x => x.o?.c === c); };
@@ -163,7 +170,8 @@ export function month(R, m) {
   const tx = live(R,'tx').filter(x => ym(x.f) === m), mv = live(R,'move').filter(x => ym(x.f) === m && !x.cargo && R[x.ref] && !R[x.ref].del);
   const of = k => sum(mv.filter(x => x.rk === k), x => x.a);
   const o = {tx, inc: sum(tx.filter(x => x.t === 'ingreso'), x => x.a), exp: sum(tx.filter(x => x.t === 'gasto'), x => x.a), debt: of('debt'), goal: of('goal'), inv: of('inv')};
-  o.free = r2(o.inc - o.exp - o.debt - o.goal - o.inv);
+  o.paso = live(R,'paso').filter(x => ym(x.f) === m); o.back = sum(o.paso, pasoA);
+  o.free = r2(o.inc - o.exp - o.debt - o.goal - o.inv + o.back);
   o.cats = {};
   for (const x of tx) if (x.t === 'gasto') o.cats[x.c] = r2((o.cats[x.c]||0) + x.a);
   o.days = Array(daysIn(m)).fill(0);
@@ -355,7 +363,7 @@ export function parseReceipt(text, R = {}, today = ymd()) {
     return [{t:'gasto', a:Math.max(...tot), two, d:d.slice(0,40), ...classify(d,R), f, nof}];
   }
   return lines.map(l => ({l, a:amt(l)})).filter(x => x.a > 0 && /[a-záéíóúñ]{3}/i.test(x.l)).map(({l,a}) => {
-    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) ? 'ingreso' : 'gasto';
+    const d = l.replace(/-?[$€]?\s*\d[\d.,/:-]*/g,' ').replace(/\s+/g,' ').trim().slice(0,40) || 'Compra', t = INC.test(norm(l)) || /\+\s*[$€]?\s*\d/.test(l) ? 'ingreso' : 'gasto';
     return {t, a, two, d, ...classify(d,R,t), f:findDate(l,today) || f, nof:nof && !findDate(l,today)};
   });
 }
@@ -397,18 +405,34 @@ const sameAmt = (R, x, y) => { const r = settings(R).rate; return !x.two ? Math.
 // Compara lo leído con lo ya registrado, uno a uno: si hay un café anotado y la foto trae dos, solo uno es repetido.
 // Devuelve por cada línea null o {y, sure}. sure = mismo monto, fecha y nombre; si no, conviene preguntar.
 export function findDups(R, list) {
-  const have = [...live(R,'tx').map(y => ({y, t:y.t, n:[y.d, y.s], label:y.d, a:y.a, o:y.o, f:y.f})),
-    ...live(R,'move').filter(y => !y.cargo && R[y.ref] && !R[y.ref].del).map(y => ({y, move:1, t:(y.a < 0) ? 'ingreso' : 'gasto', n:[R[y.ref].n], label:`${y.rk === 'debt' ? 'Pago de' : y.a < 0 ? 'Retiro de' : 'Aporte a'} ${R[y.ref].n}`, a:Math.abs(y.a), f:y.f}))];
+  const whole = y => y.sp ? {a:y.sp.a, o:y.o && {...y.o, a:y.sp.o}} : {a:y.a, o:y.o}; // un monto partido en dos cuenta entero, una sola vez
+  const have = [...live(R,'tx').filter(y => !y.sp?.i).map(y => ({y, t:y.t, n:[y.d, y.s], label:y.d, ...whole(y), f:y.f})),
+    ...live(R,'paso').filter(y => !y.sp?.i).flatMap(y => (PASO[y.c] ? [PASO[y.c]] : [1,-1]).map(g => ({y, t:g > 0 ? 'ingreso' : 'gasto', n:[y.d, y.s], label:y.d, ...whole(y), f:y.f}))),
+    ...live(R,'move').filter(y => !y.cargo && R[y.ref] && !R[y.ref].del).map(y => ({y, move:1, t:(y.a < 0) ? 'ingreso' : 'gasto', n:[R[y.ref].n, y.s], label:`${y.rk === 'debt' ? 'Pago de' : y.a < 0 ? 'Retiro de' : 'Aporte a'} ${R[y.ref].n}`, a:Math.abs(y.a), f:y.f}))];
   const pairs = [];
   list.forEach((x,i) => have.forEach((h,j) => {
     if (h.t !== x.t || !sameAmt(R,x,h)) return;
     const d = gap(x.f,h.f), sim = h.n.some(n => n && similar(n,x.d));
     if (d > (sim ? (x.nof ? 10 : 3) : h.move ? 3 : x.a % 1 ? 1 : 0)) return;
-    pairs.push({i, j, h, sure: sim && !d && !h.move && !x.nof, score: d + (sim ? 0 : 20) + (h.move ? 5 : 0)});
+    pairs.push({i, j, h, sure: sim && !d && (!h.move || !!h.y.s && norm(h.y.s) === norm(x.d)) && !x.nof, score: d + (sim ? 0 : 20) + (h.move ? 5 : 0)});
   }));
   const out = list.map(() => null), used = new Set();
   for (const p of pairs.sort((a,b) => a.score - b.score)) if (!out[p.i] && !used.has(p.j)) { used.add(p.j); out[p.i] = {id:p.h.y.id, label:p.h.label, f:p.h.f, sure:p.sure}; }
   return out;
+}
+// ---------- transferencias: ¿qué fue este dinero? ----------
+// Lo que la persona ya respondió para ese nombre: 'gasto|Casa', 'paso|Me devolvieron', 'move|<id>'. '' si no se sabe.
+export function known(R, x) {
+  const n = norm(x.d), dir = y => y.k === 'tx' ? y.t : y.k === 'move' ? (y.a < 0 ? 'ingreso' : 'gasto') : PASO[y.c] ? (PASO[y.c] > 0 ? 'ingreso' : 'gasto') : x.t;
+  const y = [...live(R,'tx'), ...live(R,'paso'), ...live(R,'move').filter(y => y.s && R[y.ref] && !R[y.ref].del)].filter(y => !y.sp && (norm(y.d) === n || norm(y.s) === n) && dir(y) === x.t).sort((a,b) => b.u - a.u)[0];
+  return !y ? '' : y.k === 'move' ? 'move|' + y.ref : `${y.k === 'paso' ? 'paso' : y.t}|${y.c}`;
+}
+// Sin IA: dos a cuatro palabras sin números y sin pinta de comercio, o una transferencia
+export const looksPerson = x => /\b(zelle|transfer\w*|pago movil|venmo|bizum|paypal|nequi|yape)\b/.test(norm(x.d)) || x.sure === false && /^[a-záéíóúñ.]+( [a-záéíóúñ.]+){1,3}$/i.test(x.d.trim()) && !/\b(c\.?a|s\.?a|llc|inc|corp|store|shop|market|inversiones|grupo|tdas?|materiales|bar|grill)\b/i.test(x.d);
+// Entró y salió lo mismo en tres días o menos: puede que una cosa compense a la otra
+export function matches(l) {
+  const c = []; l.forEach((x,i) => l.forEach((y,j) => { if (x.t === 'ingreso' && y.t === 'gasto' && !x.dup && !y.dup && !x.to && !y.to && x.twice !== 2 && y.twice !== 2 && !x.two === !y.two && Math.abs(x.a - y.a) < .01 && gap(x.f,y.f) <= 3) c.push([i, j, gap(x.f,y.f) + (alike(x.d,y.d) ? -4 : 0)]); }));
+  const used = new Set(), out = []; for (const [i,j] of c.sort((a,b) => a[2] - b[2])) if (!used.has(i) && !used.has(j)) { used.add(i).add(j); out.push([i,j]); } return out;
 }
 // Lo mismo para una sola cosa leída de una foto. Devuelve el texto de lo que ya existe, o ''.
 export function dupForm(R, kind, x, {ref, s, t} = {}) {
