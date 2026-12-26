@@ -15,7 +15,7 @@
 //   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda, mix?:1 si se paga en las dos (a = total en la principal)}
 //            al confirmarlo nace un 'tx' con id `${fix.id}:${fecha}`; borrado = ese mes no (skip:1 = pausado, open:1 = volver a proponer)
 //            end:'AAAA-MM-01' = cancelado desde ese mes
-//   k:'target' meta por periodo  {tipo:'goal'|'inv'|'debt', a, meses:1|3|6|12, m0:'AAAA-MM', ref?:una sola cuenta, rep?:1 = empieza de nuevo al terminar}
+//   k:'target' meta por periodo  {tipo:'goal'|'inv'|'debt', a, meses:1|3|6|12, m0:'AAAA-MM', ref?:una sola cuenta, rep?:1 = empieza de nuevo al terminar, val?:1 = llegar a ese valor total (solo inv)}
 //            el avance no se guarda: sale de los 'move' del periodo
 //   k:'set'  ajustes            {name, cur, cur2, rate, theme, budgets, plan:{ahorro, inversion}}
 
@@ -258,10 +258,15 @@ export const PERIODOS = [[1,L('Mensual','Monthly')],[3,L('Trimestral','Quarterly
 const TIPO = {goal:[L('Ahorro','Savings'),L('Aparta','Set aside')], inv:[L('Inversión','Investments'),L('Invierte','Invest')], debt:[L('Pago de deudas','Debt payments'),L('Paga','Pay')]};
 const mDiff = (a, b) => (+b.slice(0,4) - +a.slice(0,4))*12 + +b.slice(5,7) - +a.slice(5,7);
 const cents = v => r2(Math.ceil(Math.max(0,v)*100 - 1e-6)/100);
-export const targetName = (R, x) => `${x.ref && R[x.ref] ? R[x.ref].n : TIPO[x.tipo][0]} · ${(PERIODOS.find(p => p[0] === x.meses) || PERIODOS[3])[1].toLowerCase()}`;
+export const targetName = (R, x) => x.val ? `${x.ref && R[x.ref] ? R[x.ref].n : TIPO.inv[0]} · ${L('valor a','value by')} ${mName(addM(x.m0,x.meses-1),1)}` : `${x.ref && R[x.ref] ? R[x.ref].n : TIPO[x.tipo][0]} · ${(PERIODOS.find(p => p[0] === x.meses) || PERIODOS[3])[1].toLowerCase()}`;
 // Lo que se apartó, invirtió o pagó en un mes para esa meta
-const putIn = (R, x, m) => sum(live(R,'move').filter(v => v.rk === x.tipo && !v.cargo && ym(v.f) === m && (!x.ref || v.ref === x.ref) && R[v.ref] && !R[v.ref].del), v => v.a);
+const moved = (R, x, m) => sum(live(R,'move').filter(v => v.rk === x.tipo && !v.cargo && ym(v.f) === m && (!x.ref || v.ref === x.ref) && R[v.ref] && !R[v.ref].del), v => v.a);
+// Valor total de las inversiones al cerrar un mes
+const valAt = (R, x, m) => sum(live(R,'inv').filter(i => !x.ref || i.id === x.ref), i => invHist(R,i).filter(h => ym(h.f) <= m).pop()?.v || 0);
 export function targetState(R, x, now = ymd()) {
+  // Meta por valor total: por dentro se mide lo que falta crecer desde el inicio del plazo; por fuera se muestra el valor
+  if (x.val) { const {val, rep, ...y} = x, m = ym(now), b = addM(x.m0,-1), v0 = valAt(R,x,b < m ? b : m), A = r2(x.a - v0), t = targetState(R, {...y, a:Math.max(0,A), v:1}, now); return {...t, x, done:r2(v0 + t.done), ...(t.proj ? {proj:r2(v0 + t.proj)} : {}), ...(A <= 0 && t.s !== 'proxima' ? {s:'lograda'} : {})}; }
+  const putIn = x.v ? (R, x, m) => r2(valAt(R,x,m) - valAt(R,x,addM(m,-1))) : moved;
   const m = ym(now), n = x.meses, gone = mDiff(x.m0,m), k = x.rep && gone > 0 ? Math.floor(gone/n) : 0, from = addM(x.m0,k*n), to = addM(from,n-1), i = mDiff(from,m);
   const all = Array.from({length:n}, (_,j) => ({m:addM(from,j), a:addM(from,j) <= m ? putIn(R,x,addM(from,j)) : 0})), done = sum(all, r => r.a);
   const past = Array.from({length:Math.min(k,6)}, (_,j) => { const f = addM(from,-(j+1)*n), a = sum(Array.from({length:n}, (_,h) => putIn(R,x,addM(f,h))), v => v); return {from:f, to:addM(f,n-1), a, ok:a >= x.a}; });

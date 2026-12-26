@@ -135,4 +135,9 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
 // Resumen para el asesor: totales correctos, sin nombre ni movimientos sueltos
 { const R = C.sample('2026-12-25'); R.set = {...R.set,name:'Persona Secreta'}; R.zz = {id:'zz',k:'tx',t:'gasto',a:7,d:'Compra Privada',c:'Otros',f:'2026-12-20',u:1}; const b = C.brief(R,'2026-12-25'), m = C.month(R,'2026-12'), j = JSON.stringify(b);
   eq([b.this_month.available,b.this_month.spent,b.debts.length],[m.free,m.exp,C.live(R,'debt').length],'resumen: totales'); eq([j.includes('Secreta'),j.includes('Privada'),/undefined|NaN/.test(j)],[false,false,false],'resumen: sin datos de más'); eq(b.goals.every(g => g.name && g.status && g.left !== undefined),true,'resumen: metas'); }
+// Meta por valor total de las inversiones
+{ const R = {set:{...C.DEFAULTS},i:{id:'i',k:'inv',n:'F',base:8000,f:'2026-11-01',u:1},v:{id:'v',k:'val',ref:'i',a:10000,f:'2026-12-20',u:1}}, x = {id:'t',k:'target',tipo:'inv',a:22000,meses:12,m0:'2027-01',val:1}; R.t = x;
+  let t = C.targetState(R,x,'2026-12-25'); eq([t.s,t.done,t.left,t.next],['proxima',10000,12000,1000],'valor: antes de empezar');
+  R.m = {id:'m',k:'move',rk:'inv',ref:'i',a:500,f:'2027-01-05',u:1}; t = C.targetState(R,x,'2027-01-10'); eq([t.s,t.done,t.left,t.quota,t.need,t.mine],['bien',10500,11500,1000,500,500],'valor: con un aporte');
+  R.v2 = {id:'v2',k:'val',ref:'i',a:22100,f:'2027-03-02',u:1}; t = C.targetState(R,x,'2027-03-10'); eq([t.s,t.done,t.left],['lograda',22100,0],'valor: lograda con el crecimiento'); eq(C.targetName(R,x),'Inversión · valor a diciembre 2027','valor: nombre'); }
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');
