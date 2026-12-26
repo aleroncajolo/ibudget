@@ -97,14 +97,17 @@ const tipRow = t => `<button type="button" class="row tipr" data-a="ir" data-v="
 
 // ---------- pantallas ----------
 // Primeros pasos: uno a la vez, el que toca lleva el botón
+const links = () => ({drive:!Drive.available || Drive.enabled(), ia:!!AI.getKey()});
+const conRow = (on, i, h, t, a) => `<div class="con"><span class="ic">${ico(on ? 'check' : i)}</span><span class="g"><b>${h}</b><small>${on ? 'Listo' : t}</small></span>${on ? '' : btn(a,'Conectar','sm dark')}</div>`;
 const PASOS = {
+  conectar: ['Conecta todo','Una sola vez, y es gratis. Así tus datos quedan a salvo y las fotos se leen solas.', () => { const k = links(); return conRow(k.drive,'folder','Google Drive','Guarda tus datos y los ves en todos tus aparatos','drive') + conRow(k.ia,'cam','Lectura de fotos con IA','Lee facturas y capturas del banco','ia'); }],
   ingreso: ['Pon tu ingreso','Tu sueldo o lo que te entró este mes. Con eso sabemos cuánto tienes disponible.', () => btn('nuevo',ico('plus')+'Poner mi ingreso','dark','data-t="ingreso"')],
   gasto: ['Anota tu primer gasto','A mano o con la foto de una factura. Lo restamos de tu ingreso.', () => btn('nuevo',ico('plus')+'Agregar gasto','dark') + btn('foto',ico('cam')+'Subir foto')],
   fijo: ['Agrega lo que se repite','Alquiler, sueldo, suscripciones. Cuando toque, te lo proponemos y tú confirmas.', () => btn('fijo',ico('plus')+'Agregar un fijo','dark')],
   cuentas: ['Suma tus deudas, ahorros o metas','Así te decimos cuánto apartar cada mes.', () => btn('deuda','Una deuda') + btn('meta','Un ahorro') + btn('objetivo','Una meta')]
 };
 function guideCard(g) {
-  return `<section class="card full guide"><div class="hd"><h2>Primeros pasos</h2><small class="mute">${g.n} de ${g.l.length}</small></div><ol>${g.l.map((s,i) => { const [h,t,b] = PASOS[s.id], on = s.id === g.now; return `<li class="${s.ok ? 'ok' : on ? 'on' : ''}" ${on ? 'aria-current="step"' : ''}><i>${s.ok ? ico('check') : i+1}</i><div><b>${h}</b>${s.opt && !s.ok ? '<small>Opcional</small>' : ''}${on ? `<p>${t}</p><div class="acts">${b()}${s.opt ? btn('guiapaso','Saltar','link',`data-n="${s.id}"`) : ''}</div>` : ''}</div></li>`; }).join('')}</ol>${btn('guiapaso','Ocultar la guía','link full','data-n="todo"')}</section>`;
+  return `<section class="card full guide"><div class="hd"><h2>Primeros pasos</h2><small class="mute">${g.n} de ${g.l.length}</small></div><ol>${g.l.map((s,i) => { const [h,t,b] = PASOS[s.id], on = s.id === g.now; return `<li class="${s.ok ? 'ok' : on ? 'on' : ''}" ${on ? 'aria-current="step"' : ''}><i>${s.ok ? ico('check') : i+1}</i><div><b>${h}</b>${s.opt && !s.ok && s.id !== 'conectar' ? '<small>Opcional</small>' : ''}${on ? `<p>${t}</p><div class="acts">${b()}${s.opt ? btn('guiapaso',s.id === 'conectar' ? 'Lo hago después' : 'Saltar','link',`data-n="${s.id}"`) : ''}</div>` : ''}</div></li>`; }).join('')}</ol>${btn('guiapaso','Ocultar la guía','link full','data-n="todo"')}</section>`;
 }
 const V = {
   inicio() {
@@ -113,10 +116,10 @@ const V = {
     const owe = C.sum(dl, d => Math.max(0,C.debtLeft(R,d))), sv = C.sum(C.live(R,'goal'), g => C.goalHas(R,g)), iv = C.sum(C.live(R,'inv'), i => C.invVal(R,i));
     const ts = isCur ? C.tips(R).slice(0,3) : [], last = rows(m).sort(byDate).slice(0,5), nm = S().name;
     const lines = [['+','Ingresos',m.inc],['−','Gastos',m.exp],['−','Pagos de deudas',m.debt],['−','Ahorro',m.goal],['−','Inversión',m.inv], ...(m.back ? [[m.back < 0 ? '−' : '+','Devuelto y pagado por otros',Math.abs(m.back)]] : [])];
-    const g = isCur && !demo ? C.guide(R) : null, first = g?.now === 'ingreso', has = x => !g || x; // al empezar solo se muestra lo que ya tiene algo
+    const g = isCur && !demo ? C.guide(R, links()) : null, first = g && !m.inc && !m.exp, has = x => !g || x; // al empezar solo se muestra lo que ya tiene algo
     return `${head(nm ? `Hola, ${esc(nm)}` : 'Tu resumen', monthNav())}
     <section class="hero"><p>${isCur ? 'Disponible este mes' : `Lo que quedó en ${C.mName(cur)}`}</p><div class="big">${M(m.free)}</div>
-      <p class="sub">${first ? 'Empieza por tu ingreso, aquí abajo.' : !m.inc ? 'Agrega tu ingreso del mes para completar esta cuenta.' : !isCur ? `De ${M(m.inc)} que entraron.` : m.free < 0 ? 'Este mes está saliendo más de lo que entra.' : need > m.free ? `Ojo: faltan ${M(need)} para ${what} y no alcanza.` : `Puedes gastar ${M(per)} al día${need ? `, ya apartando ${M(need)} para ${what}` : ''}.`}</p>
+      <p class="sub">${first ? 'Sigue los pasos de aquí abajo para empezar.' : !m.inc ? 'Agrega tu ingreso del mes para completar esta cuenta.' : !isCur ? `De ${M(m.inc)} que entraron.` : m.free < 0 ? 'Este mes está saliendo más de lo que entra.' : need > m.free ? `Ojo: faltan ${M(need)} para ${what} y no alcanza.` : `Puedes gastar ${M(per)} al día${need ? `, ya apartando ${M(need)} para ${what}` : ''}.`}</p>
       ${isCur ? `<div class="hbar"><span>Día ${day} de ${dm}</span><span>${left === 1 ? 'Último día del mes' : `Quedan ${left - 1} días`}</span>${bar(day,dm)}</div>` : ''}
       ${g ? '' : `<div class="quick">${m.inc ? btn('nuevo',ico('plus')+'Agregar','lime') : btn('nuevo',ico('plus')+'Poner mi ingreso','lime','data-t="ingreso"')}${btn('foto',ico('cam')+'Subir foto','glass')}</div>`}</section>
     ${g ? guideCard(g) : ''}
@@ -129,7 +132,7 @@ const V = {
     ${has(m.exp) ? `<section class="card half"><h2>A dónde va tu dinero</h2><div id="dona">${donut(m)}</div></section>` : ''}
     ${isCur && due.length ? `<section class="card half"><h2>Cuotas por pagar</h2>${due.map(dueRow).join('')}</section>` : ''}
     ${has(m.exp) ? `<section class="card half"><h2>Gasto por día</h2><div id="dias">${daily(m)}</div></section>` : ''}
-    ${driveCard()}${has(m.exp) ? `<section class="card half"><div class="hd"><h2>En qué gastaste</h2>${btn('ano','Ver el año','link')}</div>${catBars(m,5)}</section>` : ''}
+    ${g?.now === 'conectar' ? '' : driveCard()}${has(m.exp) ? `<section class="card half"><div class="hd"><h2>En qué gastaste</h2>${btn('ano','Ver el año','link')}</div>${catBars(m,5)}</section>` : ''}
     ${has(last.length) ? `<section class="card half"><div class="hd"><h2>Últimos movimientos</h2>${btn('historial','Historial','link')}</div>${last.map(x => txRow(x)).join('') || empty('list','Nada por aquí todavía','Agrega un gasto a mano o sube la foto de una factura.',btn('nuevo','Agregar el primero','dark'))}</section>` : ''}`;
   },
   plan() {
@@ -696,7 +699,7 @@ function settingsSheet() {
   <div class="two">${F('s-c','Moneda principal',curSel('s-c',s.cur))}${F('s-2','Segunda moneda',curSel('s-2',s.cur2,'Ninguna'))}</div>${s.cur2 === 'VES' ? F('s-s','Tasa para los bolívares',`<select id="s-s">${[['oficial','BCV, la del día'],['paralelo','Paralelo, la del día'],['mano','La escribo yo']].map(([k,t]) => `<option value="${k}" ${k === s.src ? 'selected' : ''}>${t}</option>`).join('')}</select>`,'En cada gasto o ingreso puedes usar otra. Lo ya anotado no cambia.') : ''}${F('s-r','Tasa a mano',N('s-r',(s.src === 'mano' || s.cur2 !== 'VES') && R.set?.rate || ''),'Opcional. Cuántas unidades de la segunda equivalen a 1 de la principal.')}
   ${foot('Guardar ajustes')}
   <h3>Lectura de fotos con IA</h3><p class="mute">${k ? 'Activada en este aparato.' : 'Sin activarla, la app lee facturas claras en tu propio aparato. Con la IA de Google (Gemini) lee mejor, incluso capturas del banco con muchos gastos.'} Las fotos se envían a Google; en el plan gratis Google puede usarlas para mejorar sus productos, así que tapa números de cuenta.</p>
-  ${k ? btn('quitaria','Desactivar la IA') : `${F('s-k','Clave de Gemini',I('s-k','','type="password" autocomplete="off"'),'Es gratis y sin tarjeta: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">créala aquí</a>, cópiala y pégala. Se guarda solo en este aparato.')}${btn('ponia','Activar la IA')}`}
+  ${k ? btn('quitaria','Desactivar la IA') : btn('ia','Activar la IA')}
   <h3>Tus datos</h3>${Drive.available ? btn('drive',ico('folder')+(Drive.enabled() ? 'Ver mi conexión con Drive' : 'Conectar Google Drive'),'dark') : '<p class="mute">Se guardan en este aparato. La conexión con Google Drive se está preparando; mientras tanto puedes pasar tus datos con una copia.</p>'}
   <div class="acts">${btn('copia','Guardar una copia')}${btn('restaurar','Abrir una copia')}${btn('excel','Descargar en Excel')}</div>
   <h3>Compartir</h3><p class="mute">Manda el enlace de la app. Cada persona ve solo sus propios datos.</p>${btn('compartir',ico('share')+'Compartir la app')}
@@ -719,6 +722,13 @@ function fillPlan() {
   const g = C.suggest(R,cur); if (!g) return; const set = (id,v) => sheet.querySelector('#'+id).value = v || '';
   set('p-ahorro', g.ahorro); Object.keys(C.CATS).forEach((c,i) => set('p-c'+i, g.cats[c])); planLeft();
   const w = $('#p-why'); w.hidden = false; w.textContent = Object.keys(g.cats).length ? `Sale de lo que gastaste ${g.months > 1 ? `en los últimos ${g.months} meses` : 'en el último mes con gastos'}${g.trimmed ? ', con un recorte en los gustos para poder ahorrar' : ''}. Cambia lo que quieras.` : 'Todavía no tienes gastos anotados, así que solo propongo el ahorro. Con el tiempo afinamos lo demás.';
+}
+// Activar la IA, paso a paso. La clave la crea y la pega cada persona.
+function iaSheet() {
+  if (AI.getKey()) return settingsSheet();
+  open('Lectura de fotos con IA', `<p class="mute">Lee facturas, recibos y capturas del banco. Es gratis y no pide tarjeta.</p><ol class="how"><li><span>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> y entra con tu cuenta de Google.</span></li><li><span>Toca <b>Create API key</b> y copia la clave.</span></li><li><span>Vuelve aquí y pégala.</span></li></ol>${F('s-k','Tu clave',I('s-k','','type="password" autocomplete="off"'),'Se guarda solo en este aparato. No la compartas.')}${foot('Activar')}<p class="mute">Las fotos se envían a Google; en el plan gratis Google puede usarlas para mejorar sus productos, así que tapa números de cuenta.</p>`, () => {
+    const k = val('s-k'); if (k.length < 20) return fail('Pega la clave completa.'); AI.setKey(k); done('IA activada en este aparato');
+  });
 }
 function driveSheet(ok) {
   const i = Drive.info(), on = Drive.enabled(); if (!Drive.available) return settingsSheet();
@@ -766,11 +776,11 @@ const A = {
   fijocancela: d => { const x = R[d.id]; save({...x, end:C.ym(d.f) + '-01'}); done(); toast(`${x.n}: cancelado desde ${mLong(C.ym(d.f))}`, () => { save(x); render(); }); },
   fijovuelve: d => { const y = C.fixResume(R[d.id]); save(y); done(); toast(`${y.n}: activo otra vez. Próximo: ${C.dName(C.fixNext(R,y))}`); },
   fijoidea: d => fixSheet(null, null, R[d.id]), fijoideano: d => { save({...S(), noFix:[...(S().noFix || []), d.n].slice(-60)}); render(); if (sheet.open) fixesSheet(); },
-  repartir: planSheet, sugerir: fillPlan, drive: driveSheet, excel: () => file(book(R), `ibudget-${C.ymd()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+  repartir: planSheet, sugerir: fillPlan, drive: driveSheet, ia: iaSheet, excel: () => file(book(R), `ibudget-${C.ymd()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
   repetir: () => { const p = C.month(R,C.addM(cur,-1)).tx.filter(x => x.t === 'ingreso'), now = C.ymd(), max = cur === C.ym(now) ? now : `${cur}-${C.daysIn(cur)}`, l = p.map(x => { const f = `${cur}-${String(Math.min(+x.f.slice(8,10), C.daysIn(cur))).padStart(2,'0')}`; return {...x, id:C.uid(), f:f > max ? max : f}; }); save(...l); render(); toast(l.length === 1 ? 'Ingreso agregado. Tócalo si cambió el monto.' : 'Ingresos agregados. Tócalos si cambió algún monto.'); },
   borrar: d => remove(d.id), borrarmov: d => remove(d.id), deshacer: () => { const f = undo; undo = null; $('#toast').className = ''; f?.(); },
   look: d => { save({...S(), theme:d.v}); render(); for (const b of sheet.querySelectorAll('.looks button')) b.setAttribute('aria-pressed', b.dataset.v === d.v); },
-  ponia: () => { const k = val('s-k'); if (k.length < 20) return toast('Pega la clave completa.'); AI.setKey(k); settingsSheet(); toast('IA activada en este aparato'); }, quitaria: () => { AI.setKey(''); settingsSheet(); },
+  quitaria: () => { AI.setKey(''); settingsSheet(); },
   sync: () => { if (demo) return toast('Con datos de ejemplo no se sincroniza nada.'); if (!Drive.enabled()) return driveSheet(); Drive.ready() ? doSync(true) : Drive.connect(); },
   conectar: () => demo ? toast('Primero empieza con tus datos.') : Drive.connect(), desconectar: () => { Drive.disconnect(); close(); render(); toast('Drive desconectado. Tus datos siguen en este aparato.'); },
   copia: () => file(JSON.stringify({app:'ibudget',v:1,R}), `ibudget-copia-${C.ymd()}.json`, 'application/json'),

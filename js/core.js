@@ -482,10 +482,11 @@ export function suggest(R, m, now = ymd()) {
 
 // ---------- primeros pasos ----------
 // Guía para quien empieza. null cuando ya no hace falta: pasos hechos, ocultada, o ya usa la app.
-export function guide(R) {
+// link = {drive, ia}: qué está ya conectado en este aparato
+export function guide(R, link = {}) {
   const off = settings(R).guia || [], any = (...k) => k.some(k => live(R,k).length), tx = live(R,'tx');
   if (off.includes('todo') || tx.length >= 15) return null;
-  const l = [{id:'ingreso', ok:tx.some(x => x.t === 'ingreso')}, {id:'gasto', ok:tx.some(x => x.t === 'gasto')}, {id:'fijo', opt:1, ok:any('fix')}, {id:'cuentas', opt:1, ok:any('debt','goal','inv','target')}].map(s => ({...s, ok:s.ok || off.includes(s.id)}));
+  const l = [{id:'conectar', opt:1, ok:!!(link.drive && link.ia)}, {id:'ingreso', ok:tx.some(x => x.t === 'ingreso')}, {id:'gasto', ok:tx.some(x => x.t === 'gasto')}, {id:'fijo', opt:1, ok:any('fix')}, {id:'cuentas', opt:1, ok:any('debt','goal','inv','target')}].map(s => ({...s, ok:s.ok || off.includes(s.id)}));
   const now = l.find(s => !s.ok); return now ? {l, now:now.id, n:l.indexOf(now) + 1} : null;
 }
 // ---------- recomendaciones ----------

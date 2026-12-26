@@ -41,7 +41,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - **Metas:** ahorrar, invertir o pagar deudas en 1, 3, 6 o 12 meses. Cada mes se recalcula cuánto toca y se sugieren ajustes; las sugerencias se pueden ocultar.
 - **Bolívares:** cada gasto o ingreso puede ir en USD, en Bs o mixto (una parte en cada moneda), y los pagos de deudas o aportes en USD o Bs, con la tasa de su fecha (BCV, paralela o escrita a mano; fuente: DolarApi.com). Se guarda el monto original y la tasa, así lo viejo no cambia. Los resúmenes se ven juntos o por moneda.
 - **Dinero que se compensa:** lo que te devuelven, lo que pagas por alguien o lo que cambia de cuenta se anota sin contar como ingreso ni gasto. Al subir capturas del banco, la app pregunta qué fue cada transferencia, avisa si dos montos se compensan, permite dividir un monto en dos y recuerda la respuesta.
-- **Primeros pasos:** quien empieza ve todo en cero y una guía de cuatro pasos (ingreso, gasto, fijos, deudas o ahorros). Se puede ocultar y desaparece sola.
+- **Primeros pasos:** quien empieza ve todo en cero y una guía de cinco pasos (conectar Drive y la IA, ingreso, gasto, fijos, deudas o ahorros). Se puede ocultar y desaparece sola.
 - **Tarjetas de crédito:** al marcar una deuda como tarjeta, cada gasto puede decir con qué se pagó. La compra cuenta como gasto y sube la deuda; el pago la baja sin restarse otra vez.
 - **Colores:** azul, morado, verde o amarillo, en Ajustes.
 - **Repetidos:** lo que ya está registrado no se guarda dos veces. Si coincide el monto pero cambia un poco el nombre o la fecha, la app pregunta.

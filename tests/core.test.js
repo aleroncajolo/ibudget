@@ -110,9 +110,10 @@ const TC = {i:{id:'i',k:'tx',t:'ingreso',a:1000,d:'S',c:'Sueldo',f:'2026-12-01',
 eq([C.debtLeft(TC,TC.v),tm.exp,tm.debt,tm.free],[380,110,0,890],'tarjeta sin contar doble'); eq(C.byCur(TC,'2026-12').a.left,890,'tarjeta por moneda'); eq(C.debtMonths(TC,TC.v,'2026-12-25').pop(),{m:'2026-12',start:500,paid:200,added:80,left:380},'tarjeta mes a mes');
 eq(C.month({...TC,v:{...TC.v,card:undefined}},'2026-12').free,690,'un préstamo sí se resta al pagar'); eq([C.events(TC,'debt').length,C.events(TC).length],[3,5],'la compra no sale dos veces en el historial'); eq(C.plan(TC,'2026-12','2026-12-15').debt,0,'la cuota de la tarjeta no se aparta otra vez');
 // Primeros pasos
-const G = R => { const g = C.guide(R); return g && [g.now, g.n]; }, gi = {id:'gi',k:'tx',t:'ingreso',a:9,d:'S',c:'Sueldo',f:'2026-12-01',u:1}, gg = {...gi,id:'gg',t:'gasto',c:'Otros'}, gf = {id:'gf',k:'fix',t:'gasto',n:'Luz',a:5,c:'Servicios',cada:'1',f:'2027-01-01',u:1};
-eq([G({}),G({gg}),G({gi}),G({gi,gg}),G({gi,gg,gf}),G({gi,gg,gf,d:{id:'d',k:'debt',n:'V',total:5,f:'2026-12-01'}})],[['ingreso',1],['ingreso',1],['gasto',2],['fijo',3],['cuentas',4],null],'la guía avanza paso a paso');
-eq([G({set:{guia:['todo']}}),G({gi,gg,set:{guia:['fijo','cuentas']}}),G({gi:{...gi,del:1}})],[null,null,['ingreso',1]],'saltar, ocultar y borrar'); eq(G(C.sample('2026-12-25')),null,'sin guía si ya usa la app');
+const G = (R, l = {drive:1,ia:1}) => { const g = C.guide(R,l); return g && [g.now, g.n]; }, gi = {id:'gi',k:'tx',t:'ingreso',a:9,d:'S',c:'Sueldo',f:'2026-12-01',u:1}, gg = {...gi,id:'gg',t:'gasto',c:'Otros'}, gf = {id:'gf',k:'fix',t:'gasto',n:'Luz',a:5,c:'Servicios',cada:'1',f:'2027-01-01',u:1};
+eq([G({}),G({gg}),G({gi}),G({gi,gg}),G({gi,gg,gf}),G({gi,gg,gf,d:{id:'d',k:'debt',n:'V',total:5,f:'2026-12-01'}})],[['ingreso',2],['ingreso',2],['gasto',3],['fijo',4],['cuentas',5],null],'la guía avanza paso a paso');
+eq([G({set:{guia:['todo']}}),G({gi,gg,set:{guia:['fijo','cuentas']}}),G({gi:{...gi,del:1}})],[null,null,['ingreso',2]],'saltar, ocultar y borrar'); eq(G(C.sample('2026-12-25')),null,'sin guía si ya usa la app');
+eq([G({},{}),G({},{drive:1}),G({set:{guia:['conectar']}},{})],[['conectar',1],['conectar',1],['ingreso',2]],'primero conectar, y se puede dejar para después');
 const cero = C.month({},'2026-12'); eq([cero.inc,cero.exp,cero.free,cero.back],[0,0,0,0],'persona nueva en cero');
 // Actualizar nunca borra: datos creados con cada versión publicada deben abrirse completos y dar los mismos totales.
 // Al publicar una versión que cambie los datos, agrega aquí un archivo hecho con ella. Los viejos no se tocan.
