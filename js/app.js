@@ -811,8 +811,8 @@ function iaSheet(then, change) {
     const k = AI.cleanKey(val('s-k')), b = sheet.querySelector('.b.dark.full'), mine = sheet.firstChild, still = () => sheet.open && sheet.firstChild === mine; if (b.disabled) return;
     if (!k) return fail(val('s-k') ? L('Ahí no veo una clave. Cópiala en Google AI Studio con el botón de copiar.','I don’t see a key there. Copy it in Google AI Studio using the copy button.') : L('Pega tu clave.','Paste your key.'));
     const t = b.textContent; b.disabled = true; b.textContent = L('Probando la clave…','Testing the key…'); fail('');
-    try { await AI.tryKey(k); } catch (e) { if (still()) { b.disabled = false; b.textContent = t; fail(netErr(e)); } return; }
-    if (!still()) return; AI.setKey(k); queueSync(); done(L('Clave probada: la IA funciona','Key tested: AI is working')); if (typeof then === 'function') then();
+    let ok; try { ok = await AI.tryKey(k); } catch (e) { if (still()) { b.disabled = false; b.textContent = t; fail(netErr(e)); } return; }
+    if (!still()) return; AI.setKey(k); queueSync(); done(ok ? L('Clave probada: la IA funciona','Key tested: AI is working') : L('Tu clave sirve. Gemini está ocupado ahora, prueba en un rato.','Your key works. Gemini is busy right now, try in a little while.')); if (typeof then === 'function') then();
   });
 }
 function driveSheet(ok) {

@@ -42,24 +42,40 @@ function why(status, e) {
   if (status === 429) return {t:L('Llegaste al límite gratis de Gemini por ahora. Espera un momento y vuelve a intentar.','You’ve hit Gemini’s free limit for now. Wait a moment and try again.')};
   return {t:status >= 500 ? L('Gemini está ocupado. Intenta otra vez en un momento.','Gemini is busy. Try again in a moment.') : L('Gemini no pudo responder. Intenta otra vez.','Gemini couldn’t answer. Try again.')};
 }
-async function call(model, body, key = getKey()) {
-  const r = await fetch(`${API}models/${model}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body:JSON.stringify(body)});
+// Con límite de tiempo: si Google no contesta, cuenta como ocupado (504)
+async function ask(url, o, ms) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, {...o, signal:c.signal}); return new Response(await r.text(), {status:r.status}); }
+  catch (e) { if (!c.signal.aborted) throw e; return new Response('{}', {status:504}); } finally { clearTimeout(t); }
+}
+async function call(model, body, key = getKey(), ms = 40000) {
+  const r = await ask(`${API}models/${model}:generateContent`, {method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key}, body:JSON.stringify(body)}, ms);
   if (r.ok) return r.json();
   const w = why(r.status, (await r.json().catch(() => ({}))).error), err = new Error(w.t); err.status = r.status; err.key = w.key; throw err;
 }
 // Si el nombre del modelo cambia, busca otro "flash" que la clave pueda usar.
 async function otherModel(key = getKey()) {
-  const r = await fetch(API + 'models?pageSize=200', {headers:{'x-goog-api-key':key}}); if (!r.ok) return null;
+  const r = await ask(API + 'models?pageSize=200', {headers:{'x-goog-api-key':key}}, 10000); if (!r.ok) return null;
   const l = ((await r.json()).models || []).filter(m => m.supportedGenerationMethods?.includes('generateContent')).map(m => m.name.replace('models/',''));
   return l.filter(n => /flash/.test(n) && !/image|tts|audio|live|embed/.test(n)).sort().pop() || null;
 }
-async function send(body, key) {
-  try { return await call('gemini-flash-latest', body, key); }
-  catch (e) { const m = e.status === 404 && await otherModel(key); if (!m) throw e; return call(m, body, key); }
+// Si el modelo está ocupado, sin cupo o ya no existe, prueba el ligero. Si falla también, cuenta el primer error.
+async function send(body, key, ms) {
+  try { return await call('gemini-flash-latest', body, key, ms); }
+  catch (e) {
+    if (e.status !== 404 && e.status !== 429 && !(e.status >= 500)) throw e;
+    try { return await call('gemini-flash-lite-latest', body, key, ms); } catch (e2) { if (e2.key) throw e2; }
+    const m = e.status === 404 && await otherModel(key); if (!m) throw e; return call(m, body, key, ms);
+  }
 }
-// Prueba real antes de guardarla. Con el límite gratis agotado la clave igual sirve.
+// Prueba real antes de guardarla. Devuelve false si la clave sirve pero Gemini está ocupado o sin cupo ahora.
 export async function tryKey(key) {
-  try { await send({contents:[{role:'user', parts:[{text:'Say ok'}]}], generationConfig:{maxOutputTokens:20}}, key); } catch (e) { if (e.status !== 429) throw e; }
+  try { await send({contents:[{role:'user', parts:[{text:'Say ok'}]}], generationConfig:{maxOutputTokens:20}}, key, 9000); return true; }
+  catch (e) {
+    if (e.status === 429) return false; if (!(e.status >= 500)) throw e;
+    const r = await ask(API + 'models?pageSize=1', {headers:{'x-goog-api-key':key}}, 9000); if (r.ok) return false;
+    const w = why(r.status, (await r.json().catch(() => ({}))).error); throw Object.assign(new Error(w.t), {status:r.status, key:w.key});
+  }
 }
 // Asesor: responde con el resumen de la persona. log = [{me:true|false, t}]
 export async function advise(log, R) {
