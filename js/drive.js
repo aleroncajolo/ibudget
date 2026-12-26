@@ -58,13 +58,14 @@ const put = (id, body, type) => api(`upload/drive/v3/files/${id}?uploadType=medi
 
 // Lee lo que hay, combina y sube. onRemote recibe lo de Drive y devuelve el resultado combinado;
 // makeSheet arma la hoja. Los archivos se reconocen por una marca interna, así que se pueden renombrar o mover.
-export async function sync(onRemote, makeSheet) {
+// extra() devuelve lo que va fuera de los datos (la clave de la IA).
+export async function sync(onRemote, makeSheet, extra) {
   const q = "appProperties has { key='app' and value='ibudget' } and trashed=false";
   const {files = []} = await (await api('drive/v3/files?pageSize=50&orderBy=createdTime&fields=files(id,name,webViewLink,appProperties)&q=' + encodeURIComponent(q))).json();
   const get = t => files.find(f => f.appProperties?.tipo === t);
-  let folder = get('carpeta'), data = get('datos'), sheet = get('hoja'), remote = {};
-  if (data) remote = (await (await api(`drive/v3/files/${data.id}?alt=media`)).json()).R || {};
-  const R = onRemote(remote), json = JSON.stringify({app:'ibudget', v:1, nota:L('Archivo de la app ibudget. No lo edites ni lo borres.','ibudget app file. Don’t edit or delete it.'), R});
+  let folder = get('carpeta'), data = get('datos'), sheet = get('hoja'), remote = {}, ia;
+  if (data) { const d = await (await api(`drive/v3/files/${data.id}?alt=media`)).json(); remote = d.R || {}; ia = d.ia; }
+  const R = onRemote(remote, ia), json = JSON.stringify({app:'ibudget', v:1, nota:L('Archivo de la app ibudget. No lo edites, borres ni compartas.','ibudget app file. Don’t edit, delete or share it.'), ia:extra?.(), R});
   if (!folder) folder = await create({tipo:'carpeta', name:'ibudget', mimeType:'application/vnd.google-apps.folder', folderColorRgb:'#4986e7', description:L('Tus finanzas de ibudget','Your ibudget finances')});
   if (data) await put(data.id, json, 'application/json'); else data = await create({tipo:'datos', name:'ibudget-datos.json', parents:[folder.id]}, json, 'application/json');
   // La hoja es un extra: si falla, los datos ya están a salvo.

@@ -3,7 +3,14 @@ import {CATS, INCATS, num, ymd, classify, parseReceipt, parseBalance, parseDebt,
 import {L, EN} from './lang.js';
 const KEY = 'mio.gemini', API = 'https://generativelanguage.googleapis.com/v1beta/';
 export const getKey = () => localStorage.getItem(KEY) || '';
-export const setKey = k => k ? localStorage.setItem(KEY, k.trim()) : localStorage.removeItem(KEY);
+// La clave viaja aparte de los datos en el archivo privado de su Drive, para ponerla una sola vez.
+// No sale en la copia de seguridad ni en la hoja. u = cuándo cambió; gana la más reciente, también al desactivarla.
+const AT = KEY + '.u', at = () => +localStorage.getItem(AT) || (getKey() ? 1 : 0);
+function keep(k, u) { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); localStorage.setItem(AT, u); }
+export const setKey = k => keep(k.trim(), Date.now());
+export const forgetKey = () => { localStorage.removeItem(KEY); localStorage.removeItem(AT); };
+export const packKey = () => at() ? {k:getKey(), u:at()} : undefined;
+export function mergeKey(r) { if (typeof r?.k !== 'string' || !(r.u > 0) || r.u < at() || r.k === getKey()) return false; keep(r.k, r.u); return true; }
 
 async function shrink(file) {
   const url = URL.createObjectURL(file);
