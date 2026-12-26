@@ -172,3 +172,4 @@ dialog{width:min(520px,calc(100vw - 32px));margin:auto;border-radius:28px;max-he
 .seg.io{background:var(--card)}.seg.io [data-t=ingreso][aria-pressed=true]{background:#dff3e0;color:#00530d;box-shadow:none}.seg.io [data-t=gasto][aria-pressed=true]{background:var(--deep);color:#fff;box-shadow:none}
 .rsum{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rsum div{background:var(--soft);border-radius:16px;padding:12px 14px;min-width:0}.rsum small{display:block}.rsum b{font-size:18px;overflow-wrap:anywhere}.rsum .plus b{color:var(--good)}
 .acts.io{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acts.io .in{background:#dff3e0;color:#00530d}.acts.io .out{background:var(--deep);color:#fff}
+.two2 span{display:block;line-height:1.3}.two2 small{display:block;font-weight:500}.two2.dark small{color:inherit;opacity:.8}

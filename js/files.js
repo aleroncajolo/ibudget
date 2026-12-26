@@ -103,7 +103,7 @@ export function tableTx(rows, R = {}, today = ymd(), ai) {
   const votes = ai ? [...ai.values()].map(x => x.src) : [], src = l[0]?.src || (votes.filter(v => v === 'tarjeta').length > votes.length/2 ? 'tarjeta' : ''), of = x => ai?.get(x.n), g = x => classify(x.d,R,'gasto');
   const side = orient(l.map(x => { const y = of(x); return {...x, src, clase:y ? y.clase : g(x).sure ? 'compra' : '', ai:y?.t, hint:sideOf(R,x.d) || y && sideOf(R,y.d)}; }));
   return l.map((x, i) => {
-    const {t, ok} = side[i], y = of(x), same = y && y.t === t, fit = y && y.cat !== 'Otros' && (t === 'gasto' ? y.cat in CATS : INCATS.includes(y.cat)), d = y?.d || x.d, base = {t, dir:ok || !ai && t === 'gasto' && g(x).sure, a:x.a, two:x.two, odd:x.odd, d, f:x.f, nof:x.nof};
+    const {t, ok} = side[i], y = of(x), same = y && y.t === t, fit = y && y.cat !== 'Otros' && (t === 'gasto' ? y.cat in CATS : INCATS.includes(y.cat)), d = y?.d || x.d, base = {t, src, dir:ok || !ai && t === 'gasto' && g(x).sure, a:x.a, two:x.two, odd:x.odd, d, f:x.f, nof:x.nof};
     return y ? {...base, clase:y.clase, ...(same ? {c:y.c, sure:y.sure, opts:y.opts} : {opts:[], ...(fit ? {c:y.cat, sure:true} : classify(d,R,t))})} : {...base, ...classify(d,R,t)};
   });
 }

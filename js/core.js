@@ -10,7 +10,7 @@
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
 //   k:'move' pago/aporte/cargo  {ref, rk:'debt'|'goal'|'inv', a, f, cargo?}
-//   k:'val'  foto del valor     {ref, a, f, t, via?:'foto'}   cuánto valía una inversión ese día
+//   k:'val'  foto del valor     {ref, a, f, t, via?:'foto'}   cuánto valía una inversión, o cuánto se debía, ese día
 //   (t = momento en que se anotó; ordena lo que pasó el mismo día)
 //   k:'fix'  fijo que se repite {t, n, a, c, cada, dia, f:próxima fecha, two?:1 si a está en la segunda moneda, mix?:1 si se paga en las dos (a = total en la principal)}
 //            al confirmarlo nace un 'tx' con id `${fix.id}:${fecha}`; borrado = ese mes no (skip:1 = pausado, open:1 = volver a proponer)
@@ -116,7 +116,11 @@ const byWhen = (a,b) => a.f === b.f ? (a.t||0) - (b.t||0) : a.f < b.f ? -1 : 1;
 // Pagos y cargos de una deuda; en una tarjeta, también los gastos hechos con ella desde que se anotó
 export const debtMoves = (R, d) => !d.card ? moves(R,d.id) : [...moves(R,d.id), ...live(R,'tx').filter(x => x.card === d.id && x.t === 'gasto' && x.f >= d.f).map(x => ({...x, cargo:1, tx:1, t:x.u || 0}))].sort((a,b) => a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
 export const cards = R => live(R,'debt').filter(d => d.card);
-export const debtLeft = (R, d) => r2(d.total + sum(debtMoves(R,d), x => x.cargo ? x.a : -x.a));
+// Saldo leído de un estado de cuenta: manda desde ese día. Lo anterior ya está incluido; solo se suma lo que vino después.
+export const debtVal = (R, d) => live(R,'val').filter(x => x.ref === d.id).sort(byWhen).pop();
+const afterVal = (x, v) => x.f > v.f || x.f === v.f && (x.t || 0) > v.t && ymd(new Date(v.t)) === v.f;
+const net = l => sum(l, x => x.cargo ? x.a : -x.a);
+export const debtLeft = (R, d) => { const v = debtVal(R,d), l = debtMoves(R,d); return r2(v ? v.a + net(l.filter(x => afterVal(x,v))) : d.total + net(l)); };
 export const goalHas = (R, g) => r2((g.base||0) + sum(moves(R,g.id), x => x.a));
 export const invIn = (R, i) => r2((i.base||0) + sum(moves(R,i.id), x => x.a));
 // Historia de una inversión: cada valor anotado manda desde ese día; los aportes posteriores se le suman.
@@ -140,6 +144,7 @@ export function events(R, only = '') {
   for (const s of ['debt','goal','inv']) if (!only || only === s) for (const o of live(R,s)) {
     add(s, {...o, t:1}, o.n, s === 'debt' ? L('Deuda anotada','Debt added') : s === 'goal' ? L('Ahorro creado','Savings started') : L('Inversión anotada','Investment added'), s === 'debt' ? o.total : o.base || 0, {plain:1});
     if (s === 'inv') { for (const x of invHist(R,o).slice(1)) add(s, {...R[x.id]}, o.n, x.k === 'val' ? x.via ? L('Valor con foto o archivo','Value from photo or file') : L('Valor a mano','Value typed in') : x.a < 0 ? L('Retiro','Withdrawal') : L('Aporte','Money added'), x.a, x.k === 'val' ? {plain:1, d:x.d} : {}); continue; }
+    if (s === 'debt') for (const x of live(R,'val').filter(x => x.ref === o.id && !(x.f === o.f && x.a === o.total))) add(s, x, o.n, L('Saldo actualizado','Balance updated'), x.a, {plain:1});
     for (const x of s === 'debt' && only ? debtMoves(R,o) : moves(R,o.id)) add(s, x, x.tx ? `${x.d} · ${o.n}` : o.n, s === 'debt' ? (x.cargo ? L('Compra nueva','New charge') : L('Pago','Payment')) : x.a < 0 ? L('Dinero sacado','Money taken out') : L('Dinero apartado','Money set aside'), s === 'debt' && !x.cargo ? -x.a : x.a);
   }
   return out.sort((a,b) => a.f === b.f ? b.t - a.t : a.f < b.f ? 1 : -1);
@@ -147,14 +152,15 @@ export function events(R, only = '') {
 
 // Mes a mes: con cuánto empezó, cuánto se pagó y cuánto pasa al siguiente.
 export function debtMonths(R, d, now = ymd()) {
-  const mv = debtMoves(R, d);
+  const mv = debtMoves(R, d), vals = live(R,'val').filter(x => x.ref === d.id).sort(byWhen);
   let m = ym(mv.length && mv[0].f < d.f ? mv[0].f : d.f), start = d.total;
   const rows = [], end = ym(now);
   for (let i = 0; m <= end && i < 600; i++, m = addM(m,1)) {
     const inM = mv.filter(x => ym(x.f) === m);
     const paid = sum(inM.filter(x => !x.cargo), x => x.a), added = sum(inM.filter(x => x.cargo), x => x.a);
-    const left = r2(start + added - paid);
-    rows.push({m, start, paid, added, left}); start = left;
+    // Si ese mes hay un saldo leído, el mes termina en ese saldo más lo que vino después; adj = lo que no estaba anotado
+    const v = vals.filter(x => ym(x.f) === m).pop(), plain = r2(start + added - paid), left = v ? r2(v.a + net(inM.filter(x => afterVal(x,v)))) : plain;
+    rows.push({m, start, paid, added, left, adj:r2(left - plain)}); start = left;
   }
   return rows;
 }
@@ -410,6 +416,21 @@ export function orient(l) {
 export function sideOf(R, d) {
   const n = norm(d), t = new Set(); if (n) for (const y of Object.values(R)) if (!y.del && (norm(y.d) === n || y.s && norm(y.s) === n)) { if (y.k === 'tx') t.add(y.t); else if (y.k === 'paso') t.add(PASO[y.c] > 0 ? 'ingreso' : PASO[y.c] < 0 ? 'gasto' : '?'); }
   return t.size === 1 && !t.has('?') ? [...t][0] : '';
+}
+// Un estado de cuenta trae un saldo {tipo:'tarjeta'|'inversion', n, a, f}: ¿de cuál de las tuyas es y hace falta cambiar algo?
+// {same: la que coincide por nombre, l: opciones, s:'igual'|'vieja'|'preguntar'}
+export function acctMatch(R, x) {
+  const debt = x.tipo === 'tarjeta', all = debt ? live(R,'debt') : live(R,'inv'), hit = x.n ? all.filter(o => similar(o.n,x.n)) : [], cs = debt ? cards(R) : all;
+  const same = hit.find(o => norm(o.n) === norm(x.n)) || (hit.length === 1 ? hit[0] : null) || (!x.n && cs.length === 1 ? cs[0] : null), l = [...new Set([...(same ? [same] : []), ...hit, ...cs])].slice(0,4); if (!same) return {same, l, s:'preguntar'};
+  const now = debt ? debtLeft(R,same) : invVal(R,same), v = debt ? debtVal(R,same) : invLast(R,same);
+  return {same, l, s:(v ? v.f : same.f) > x.f ? 'vieja' : Math.abs(now - x.a) < .01 ? 'igual' : 'preguntar'};
+}
+// Lo que se guarda al aceptar. o = la que ya existe, o null para crearla
+export function acctSave(R, x, o, t = Date.now()) {
+  const v = ref => ({id:uid(), k:'val', ref, a:r2(x.a), f:x.f, t, via:'foto'}), extra = {}; for (const k of ['cuota','dia','tasa']) if (x[k] > 0) extra[k] = x[k];
+  if (o) { const add = {}; for (const k in extra) if (!(o[k] > 0)) add[k] = extra[k]; return [...(x.tipo === 'tarjeta' && Object.keys(add).length ? [{...o, ...add}] : []), v(o.id)]; }
+  const id = uid(), it = x.tipo === 'tarjeta' ? {id, k:'debt', n:x.n || L('Tarjeta de crédito','Credit card'), total:r2(x.a), cuota:0, dia:0, tasa:0, ...extra, f:x.f, card:1} : {id, k:'inv', n:x.n || L('Mi inversión','My investment'), tipo:x.clase || 'Otra', base:r2(x.base > 0 ? x.base : x.a), adj:0, f:x.f};
+  return [it, v(id)];
 }
 // Texto sacado de una foto sin IA: busca el TOTAL; si no hay, cada línea con monto.
 export function parseReceipt(text, R = {}, today = ymd()) {
