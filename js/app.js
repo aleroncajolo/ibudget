@@ -479,7 +479,7 @@ function topCats(sel) {
   const all = Object.keys(C.CATS), n = {}; for (const x of C.live(R,'tx')) if (x.t === 'gasto') n[x.c] = (n[x.c]||0) + 1;
   const l = [...all].sort((a,b) => (n[b]||0) - (n[a]||0)).slice(0,6); if (sel && !l.includes(sel)) l[5] = sel; if (!l.includes('Otros')) l.push('Otros'); return l;
 }
-const chips = (t, sel) => (t === 'paso' ? Object.keys(C.PASO) : t === 'ingreso' ? C.INCATS : moreCats ? Object.keys(C.CATS) : topCats(sel)).map(c => `<button type="button" class="chip" data-a="cat" data-c="${esc(c)}" aria-pressed="${c === sel}">${t !== 'gasto' ? '' : ico(c)}${esc(tr(c))}</button>`).join('') + (t !== 'gasto' || moreCats ? '' : L('<button type="button" class="chip more" data-a="mascats">Ver todas</button>','<button type="button" class="chip more" data-a="mascats">See all</button>'));
+const chips = (t, sel) => (t === 'paso' ? C.pasos(sel) : t === 'ingreso' ? C.INCATS : moreCats ? Object.keys(C.CATS) : topCats(sel)).map(c => `<button type="button" class="chip" data-a="cat" data-c="${esc(c)}" aria-pressed="${c === sel}">${t !== 'gasto' ? '' : ico(c)}${esc(tr(c))}</button>`).join('') + (t !== 'gasto' || moreCats ? '' : L('<button type="button" class="chip more" data-a="mascats">Ver todas</button>','<button type="button" class="chip more" data-a="mascats">See all</button>'));
 let draft = {};
 // Al tocar "Otros" aparece el campo para escribir una categoría nueva
 const catOpen = () => draft.t === 'gasto' && draft.c === 'Otros' && draft.picked;
@@ -518,12 +518,12 @@ function txSheet(x, t0) {
   ${moneyIn('t', x ? (x.o ? x.o.a : x.a) : '', x?.o && {...x.o, id:x.id}, {two:x ? !!x.o : lastTwo(), mix:!x})}
   ${F('t-d',QN[draft.t],I('t-d',x?.d,'maxlength="60" autocomplete="off"'))}
   <div class="f"><span class="lb" id="t-l">${draft.t === 'paso' ? L('¿Qué pasó?','What happened?') : L('Categoría','Category')}</span><div class="chips">${chips(draft.t,draft.c)}</div></div>${catNew()}
-  ${cardSel('t-k', x ? x.card || x.pay : lastCard() || (lastTwo() ? 'bs' : ''), draft.t)}${F('t-f',L('Fecha','Date'),I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.k === 'paso' || x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r',L('¿Se repite?','Does it repeat?'),cadaSel('t-r','',L('No, solo esta vez','No, just this once')))}${foot(L('Guardar','Save'),x?.id)}`, () => {
+  ${cardSel('t-k', x ? x.card || x.pay : lastCard() || (lastTwo() ? 'bs' : ''), draft.t)}${F('t-f',L('Fecha','Date'),I('t-f',draft.f,`type="date" max="${C.ymd()}"`))}${x && (x.k === 'paso' || x.id.includes(':') || C.live(R,'fix').some(y => y.t === x.t && C.norm(y.n) === C.norm(x.d))) ? '' : F('t-r',L('¿Se repite?','Does it repeat?'),cadaSel('t-r','',L('No, solo esta vez','No, just this once')))}${x && x.c !== 'Me prestaron' ? `<div class="ways one tod">${btn('adeudas',ico('debt')+`<span>${L('Poner en Deudas','Put in Debts')}<small>${x.t === 'ingreso' || C.PASO[x.c] > 0 ? L('Si es dinero que te prestaron','If someone lent you this money') : L('Si era un pago, o algo que aún debes','If it was a payment, or something you still owe')}</small></span>`,'',`data-id="${esc(x.id)}"`)}</div>` : ''}${foot(L('Guardar','Save'),x?.id)}`, () => {
     const raw = amount('t-a'); if (!raw) return fail(L('Escribe un monto mayor que cero.','Enter an amount greater than zero.'));
     if (!val('t-f')) return fail(L('Elige una fecha.','Pick a date.'));
     const ps = draft.t === 'paso'; if (ps && !draft.c) return fail(L('Elige qué pasó.','Pick what happened.'));
     const nc = [], c = catPick(val('t-d'),nc), it = {id:x?.id || C.uid(), k:ps ? 'paso' : 'tx', t:draft.t, d:val('t-d') || tr(c), c, f:val('t-f')};
-    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s; if (x?.sp) it.sp = x.sp; setPay(it, val('t-k'));
+    const two = isTwo(), mix = isMix(); if (x?.s) it.s = x.s; if (x?.sp) it.sp = x.sp; setPay(it, val('t-k')); if (x?.card && it.card === x.card) for (const k of ['pre','post']) if (x[k]) it[k] = x[k];
     if (!putMoney(it, raw, !x)) return false;
     const cada = ps ? '' : val('t-r'), fx = cada && {id:C.uid(), k:'fix', t:it.t, n:it.d, a:mix ? C.r2(it.a + RX.extra.a) : C.r2(raw), c, cada, dia:+it.f.slice(8,10), f:C.nextDate(it.f,cada), ...(two ? {two:1} : mix ? {mix:1} : {}), ...(it.card ? {card:it.card} : it.pay ? {pay:it.pay} : {})};
     save(...nc, it, ...(RX.extra ? [RX.extra] : []), ...(fx ? [fx] : [])); if (C.ym(it.f) !== cur && !x) cur = C.ym(it.f); done(fx ? L(`Guardado. El próximo te lo proponemos el ${C.dName(fx.f)}`,`Saved. We’ll suggest the next one on ${C.dName(fx.f)}`) : L('Guardado','Saved'));
@@ -634,7 +634,7 @@ let rev = [];
 // Solo las opciones del lado que toca: si entró, ingresos; si salió, gastos
 const revCats = x => { const inn = x.t === 'ingreso', now = x.to || `${x.t}|${x.c}`;
   return [inn ? [L('Ingreso','Income'),C.INCATS.map(c => ['ingreso|'+c,tr(c)])] : [L('Gasto','Expense'),[...Object.keys(C.CATS).map(c => ['gasto|'+c,tr(c)]),['gasto|+',L('Nueva categoría…','New category…')]]],
-    [L('Se compensa','Evens out'),Object.keys(C.PASO).filter(c => !C.PASO[c] || C.PASO[c] > 0 === inn).map(c => ['paso|'+c,tr(c)])], [inn ? L('Lo saqué de','I took it from') : L('Lo pasé a','I moved it to'),ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join(''); };
+    [L('Se compensa','Evens out'),C.pasos().filter(c => !C.PASO[c] || C.PASO[c] > 0 === inn).map(c => ['paso|'+c,tr(c)])], [inn ? L('Lo saqué de','I took it from') : L('Lo pasé a','I moved it to'),ownAcc().map(a => ['move|'+a.id,a.n])]].filter(([,l]) => l.length).map(([h,l]) => `<optgroup label="${h}">${l.map(([v,n]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join(''); };
 function revSide(i, t) {
   const x = rev[i]; turn(x,t); x.dir = true; $(`#r${i}-c`).innerHTML = revCats(x); $(`#r${i}-n`)?.remove(); $(`#r${i}-q`)?.remove(); $(`#r${i}-w`)?.remove();
   for (const b of sheet.querySelectorAll(`[data-a=lado][data-i="${i}"]`)) b.setAttribute('aria-pressed', b.dataset.t === t);
@@ -762,14 +762,51 @@ async function pasteShot(tag) {
   const li = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
   open(L('Pegar screenshot','Paste screenshot'), `<div id="pegar"><p class="mute">${no ? L('No se pudo pegar. Si te sale un aviso de “Pegar”, tócalo.','It couldn’t paste. If you see a “Paste” prompt, tap it.') : L('No hay ningún screenshot copiado todavía.','There’s no copied screenshot yet.')}</p><ol class="steps">${isIOS ? li(1,L('Toma el screenshot y toca la miniatura de la esquina.','Take the screenshot and tap the small preview in the corner.')) + li(2,L('Toca ✓ u OK y elige <b>Copiar y eliminar</b>.','Tap ✓ or Done and choose <b>Copy and Delete</b>.')) : li(1,L('Toma el screenshot.','Take the screenshot.')) + li(2,L('Ábrelo y elige <b>Copiar</b>.','Open it and choose <b>Copy</b>.'))}${li(3,L('Vuelve aquí y toca el botón.','Come back here and tap the button.'))}</ol>${btn('pegarotra',ico('paste')+L('Pegar screenshot','Paste screenshot'),'dark full')}${pick.kind === 'tx' ? btn('foto',L('Mejor elegir una foto','Choose a photo instead'),'link full') : ''}</div>`);
 }
+// Android: imágenes o archivos que llegaron desde el menú "Compartir". Se leen una sola vez.
+async function takeShared() {
+  if (!('caches' in window)) return; const said = new URLSearchParams(location.search).get('compartido'); let f = [];
+  if (said) history.replaceState(null, '', location.pathname + location.hash);
+  try {
+    if (await caches.has('compartido')) {
+      const c = await caches.open('compartido');
+      for (const k of await c.keys()) { const r = await c.match(k), h = r.headers; if (Date.now() - h.get('x-t') < 6e5) f.push(new File([await r.blob()], decodeURIComponent(h.get('x-name')) || 'screenshot.png', {type:h.get('content-type')})); }
+      await caches.delete('compartido');
+    }
+  } catch { f = []; }
+  if (!f.length) { if (said) toast(L('No llegó ningún archivo. Compártelo otra vez.','No file came through. Share it again.')); return; }
+  if (!$('main')) return toast(L('Primero configura ibudget y luego compártelo otra vez.','Set up ibudget first, then share it again.'));
+  pick = {kind:'tx', t:''}; readPick(f);
+}
 const way = (kind, t, small, ref = '', s = '') => `<div class="ways one">${btn('fotoform',ico('cam')+`<span>${t}<small>${small}</small></span>`,'',`data-k="${kind}" data-id="${esc(ref)}" data-s="${s}"`)}${pasteBtn('',`data-k="${kind}" data-id="${esc(ref)}" data-s="${s}"`)}</div>${L('<div class="or">o a mano</div>','<div class="or">or by hand</div>')}`;
 function debtSheet(d, p) {
   open(d ? L('Editar deuda','Edit debt') : L('Nueva deuda','New debt'), `${p ? p.note : d ? '' : way('debt',L('Subir foto o archivo del estado de cuenta','Add photo or file of the statement'),L('Lee cuánto debes, la cuota y la fecha','Reads what you owe, the payment and the date'))}${F('d-n',L('¿A quién o qué le debes?','Who or what do you owe?'),I('d-n',d?.n || p?.n,L('maxlength="40" placeholder="Tarjeta, préstamo, mamá"','maxlength="40" placeholder="Card, loan, mom"')))}${F('d-t',d && !C.debtVal(R,d) ? L('Cuánto debías al empezar','What you owed at the start') : L('Cuánto debes hoy','What you owe today'),N('d-t',d && C.debtVal(R,d) ? Math.max(0,C.debtLeft(R,d)) : d?.total || p?.a))}<div class="two">${F('d-c',L('Cuota al mes','Monthly payment'),N('d-c',d?.cuota || p?.cuota || ''),L('Opcional','Optional'))}${F('d-d',L('Día de pago','Payment day'),I('d-d',d?.dia || p?.dia || '','inputmode="numeric" placeholder="15"'),L('Opcional','Optional'))}</div>${`<label class="ck"><input type="checkbox" id="d-k" ${d?.card ? 'checked' : ''}><span>${L('Es una tarjeta de crédito<small>Tus compras van en Gastos y suben esta deuda. Pagarla no se resta otra vez de lo disponible.</small>','It’s a credit card<small>Purchases go in Expenses and raise this debt. Paying it isn’t taken off what’s available twice.</small>')}</span></label>`}${F('d-i',L('Interés al año (%)','Yearly interest (%)'),N('d-i',d?.tasa || p?.tasa || ''),L('Opcional. Sirve para saber cuál te sale más cara; no se suma solo al saldo.','Optional. It shows which debt costs you most; it isn’t added to the balance by itself.'))}${foot(L('Guardar','Save'),d?.id)}`, () => {
     const seen = d && C.debtVal(R,d), was = seen ? Math.max(0,C.debtLeft(R,d)) : 0, total = amount('d-t',seen ? 1 : 0), dia = val('d-d') ? parseInt(val('d-d')) : 0, cuota = amount('d-c',1), tasa = amount('d-i',1);
     if (!val('d-n')) return fail(L('Ponle un nombre.','Give it a name.')); if (seen ? isNaN(total) : !total) return fail(L('Escribe cuánto debes.','Enter how much you owe.')); if (isNaN(cuota) || isNaN(tasa)) return fail(L('Revisa la cuota y el interés.','Check the payment and the interest.')); if (dia !== 0 && !(dia >= 1 && dia <= 31)) return fail(L('El día va del 1 al 31.','The day goes from 1 to 31.'));
     const it = {id:C.uid(), k:'debt', f:C.ymd(), ...d, n:val('d-n'), total:seen ? d.total : C.r2(total), cuota, dia, tasa}; if ($('#d-k').checked) it.card = 1; else delete it.card;
+    if (p?.from) { // nació de un movimiento: su monto ya está en lo que se debe
+      const x = p.from, its = [it, ...C.toDebt(R, x, it.card && x.t === 'gasto' ? 'compra' : 'debo', it, true).map(m => m.cargo ? {...m, born:1} : m)]; save(...its); done(); toast(L(`${it.n} está en Deudas`,`${it.n} is in Debts`), () => { save(...its.filter(i => i.id !== x.id).map(i => ({...i, del:1})), x); render(); }); return;
+    }
     save(it, ...(seen && Math.abs(total - was) > .004 ? [{id:C.uid(), k:'val', ref:d.id, a:C.r2(total), f:C.ymd(), t:Date.now()}] : [])); done(L('Guardado','Saved'));
   });
+}
+// Mandar a Deudas un movimiento que ya estaba anotado
+const txBrief = x => `<p class="mute"><b>${esc(x.d)}</b><br>${M(x.a)} · ${C.dName(x.f)}</p>`;
+function toDebtSheet(x) {
+  if (!x || x.del) return; const inn = x.t === 'ingreso' || C.PASO[x.c] > 0, all = C.live(R,'debt'), cards = all.filter(d => d.card), owe = d => L(`Debes ${M(Math.max(0,C.debtLeft(R,d)))}`,`You owe ${M(Math.max(0,C.debtLeft(R,d)))}`);
+  const row = (how, d) => `<button type="button" class="row" data-a="adeuda" data-id="${esc(x.id)}" data-h="${how}" data-d="${esc(d?.id || '')}"><span class="ic">${ico(d ? 'debt' : 'plus')}</span><span class="g"><b>${d ? esc(d.n) : L('Una deuda nueva','A new debt')}</b><small>${d ? owe(d) : L('La agregas ahora','Add it now')}</small></span>${ico('right')}</button>`;
+  const sec = (h, small, l) => l.length ? `<div class="tds"><h3>${h}</h3><p class="mute">${small}</p>${l.join('')}</div>` : '';
+  open(L('Poner en Deudas','Put in Debts'), txBrief(x) + (inn ? sec(L('Me lo prestaron','Someone lent it to me'), L('Sigue en tu disponible, pero deja de ser ingreso.','It stays in what’s available, but no longer counts as income.'), [...all.map(d => row('debo',d)), row('debo')])
+    : sec(L('Era un pago de','It was a payment to'), L('Baja lo que debes.','It lowers what you owe.'), all.filter(d => C.debtLeft(R,d) > 0 || d.card).map(d => row('pago',d)))
+    + (x.k === 'tx' ? sec(L('Lo compré con','I bought it with'), L('Sigue en Gastos y sube lo que debes en la tarjeta.','It stays in Expenses and raises what you owe on the card.'), cards.filter(d => d.id !== x.card).map(d => row('compra',d)))
+    + sec(L('Todavía lo debo','I still owe it'), L('Sale de Gastos. Se resta cuando lo vayas pagando.','It leaves Expenses. It comes off as you pay it back.'), [...all.filter(d => !d.card).map(d => row('debo',d)), row('debo')]) : '')));
+}
+function toDebtDo(d0) {
+  const x = R[d0.id], d = R[d0.d], how = d0.h; if (!x || x.del) return;
+  if (!d) return debtSheet(null, {n:x.d, a:x.a, from:x, note:txBrief(x)});
+  if (!d0.in && C.debtDoubt(R,x,d)) { const v = C.debtVal(R,d) || d, k = `data-id="${esc(x.id)}" data-h="${how}" data-d="${esc(d.id)}"`; return open(L('Una pregunta','One question'), `${txBrief(x)}<h3>${how === 'pago' ? L('¿Este pago ya estaba descontado?','Was this payment already taken off?') : L('¿Esto ya estaba incluido?','Was this already included?')}</h3><p class="mute">${L(`El ${C.dName(v.f)} anotaste que debías ${M(v.a ?? v.total)} en ${esc(d.n)}.`,`On ${C.dName(v.f)} you noted that you owed ${M(v.a ?? v.total)} on ${esc(d.n)}.`)}</p>${btn('adeuda',`<span>${L('Sí, ya estaba','Yes, it was')}<small>${L('Lo que debes no cambia','What you owe stays the same')}</small></span>`,'full two2',k+' data-in="1"')}${btn('adeuda',`<span>${L('No, cámbialo ahora','No, change it now')}<small>${how === 'pago' ? L('Baja lo que debes','It lowers what you owe') : L('Sube lo que debes','It raises what you owe')}</small></span>`,'full two2',k+' data-in="0"')}<p class="err" role="alert"></p>`); }
+  const its = C.toDebt(R, x, how, d, d0.in === '1' ? true : d0.in === '0' ? false : undefined), next = {...R}; for (const i of its) next[i.id] = {...i, u:Date.now()};
+  if (how === 'pago' && C.debtLeft(next,d) < -.05 && C.debtLeft(next,d) < C.debtLeft(R,d)) { const t = L(`Es más de lo que debes en ${d.n}. Revisa el monto o el saldo.`,`That’s more than you owe on ${d.n}. Check the amount or the balance.`); return sheet.querySelector('.err') ? fail(t) : toast(t); }
+  save(...its); done(); toast(L(`${d.n}: debes ${C.money(Math.max(0,C.debtLeft(R,d)),S().cur)}`,`${d.n}: you owe ${C.money(Math.max(0,C.debtLeft(R,d)),S().cur)}`), () => { save(...its.filter(i => i.id !== x.id).map(i => ({...i, del:1})), x); render(); });
 }
 function moveSheet(ref, kind, p, amt) {
   const o = R[ref]; if (!o) return; const rk = o.k, s = rk === 'debt' ? C.debtDue(R,o) : null;
@@ -955,7 +992,7 @@ const A = {
   tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = QN[d.t]; if ($('#t-l')) { $('#t-l').textContent = d.t === 'paso' ? L('¿Qué pasó?','What happened?') : L('Categoría','Category'); $('#t-h').hidden = d.t !== 'paso'; const r = $('#t-r')?.closest('.f'); if (r) r.style.display = d.t === 'paso' ? 'none' : ''; } for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); const k = $('#t-k-f'); if (k) k.style.display = d.t === 'gasto' ? '' : 'none'; autoCat(); },
   cateditar: d => catEdit(d.c), catborrar: d => recat(d.c), catnueva: () => { const w = qs?.todo[qs.i]?.who, k = qs; catAsk(c => { qs = k; w ? whoSet('gasto|'+c) : answer(c); }); },
   cat: d => { draft.c = d.c; draft.picked = true; paintCats(); },
-  deuda: d => debtSheet(R[d.id]), pagar: d => moveSheet(d.id,'pago'), cargo: d => moveSheet(d.id,'cargo'), meses: d => { openDebt = openDebt === d.id ? '' : d.id; render(); },
+  adeudas: d => toDebtSheet(R[d.id]), adeuda: d => toDebtDo(d), deuda: d => debtSheet(R[d.id]), pagar: d => moveSheet(d.id,'pago'), cargo: d => moveSheet(d.id,'cargo'), meses: d => { openDebt = openDebt === d.id ? '' : d.id; render(); },
   meta: d => goalSheet(R[d.id]), mover: d => moveSheet(d.id,d.s), inv: d => invSheet(R[d.id]), valor: d => valueSheet(R[d.id]), limite: d => limitSheet(d.c), categoria: d => { const t = sheet.scrollTop, on = sheet.open && d.m; catSheet(d.c, d.m); if (on) sheet.scrollTop = t; }, ano: d => yearSheet(+d.y || undefined),
   catano: d => { const y = +d.y, now = C.ym(C.ymd()), ms = C.yearCats(R,y)[d.c]?.months || [], i = ms.findLastIndex(v => v > 0); catSheet(d.c, y === +now.slice(0,4) ? now : `${y}-${String((i < 0 ? 11 : i)+1).padStart(2,'0')}`); }, todascats: () => { allCats = true; render(); }, mascats: () => { moreCats = true; paintCats(); },
   trozo: d => { catSel = catSel === d.k ? '' : d.k; ringPick($('#cats'), catSel); },
@@ -1042,6 +1079,7 @@ if (!had && isBack) store();
 if (!Drive.renew()) {
   if (had || isBack) { render(); doSync().then(() => { if (back !== 'nuevo') return; if (!R.set) firstSheet(); else if (!syncMsg) driveSheet(true); }); } else welcome();
   if (back && !isBack) toast(back);
+  if (!isBack || R.set) takeShared();
 }
 if (autoRate() && Object.values(R).some(x => !x.del && (x.o?.c === 'VES' || x.k === 'fix' && x.two))) ensureRate().then(calmRender);
 if (AI.fixKey()) queueSync();

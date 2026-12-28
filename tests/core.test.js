@@ -181,4 +181,20 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
   const old = {id:'v',k:'debt',n:'Visa vieja',total:100,cuota:60,dia:0,tasa:0,f:'2026-12-01',card:1}, up = C.acctSave({},x,old,T); eq([up[0].cuota,up[0].dia,up[1].ref],[60,19,'v'],'respeta tu cuota y completa lo vacío');
   const I = put(R0, ...C.acctSave(R0,{tipo:'inversion',n:'Broker Uno',a:900,base:700,f:'2026-12-20',clase:'Acciones'},null,T)), inv = C.live(I,'inv')[0]; eq([C.invVal(I,inv),C.invIn(I,inv),inv.tipo,C.live(I,'inv').length],[900,700,'Acciones',1],'inversión nueva');
   const I2 = put(I, ...C.acctSave(I,{tipo:'inversion',n:'Broker Uno',a:950,f:'2026-12-26'},inv,T)); eq([C.invVal(I2,inv),C.invIn(I2,inv)],[950,700],'inversión actualizada'); }
+{ // Pasar un movimiento a Deudas
+  const T = Date.parse('2026-12-27T12:00:00'), put = (R,...l) => { const o = {...R}; for (const x of l) o[x.id] = {...x, u:T}; return o; };
+  const inc = {id:'i',k:'tx',t:'ingreso',a:1000,d:'Salary',c:'Sueldo',f:'2026-12-01',u:1}, card = {id:'v',k:'debt',n:'Visa',total:500,cuota:0,dia:0,card:1,f:'2026-12-10',u:1}, mom = {id:'m',k:'debt',n:'Mom',total:200,cuota:0,dia:0,f:'2026-12-10',u:1}, x = {id:'x',k:'tx',t:'gasto',a:50,d:'ONLINE PMT',c:'Otros',f:'2026-12-20',u:1}, B = {i:inc,v:card,m:mom,x};
+  const free = R => C.month(R,'2026-12').free, left = (R,d) => C.debtLeft(R,d), go = (how,d,inn,y = x,R = B) => put(R, ...C.toDebt(R,y,how,d,inn,T));
+  let R = go('pago',card); eq([left(R,card),free(B),free(R),C.month(R,'2026-12').exp],[450,950,1000,0],'pago de tarjeta: baja la deuda y no es gasto');
+  eq(C.findDups(R,[{t:'gasto',a:50,d:'ONLINE PMT',f:'2026-12-20'}])[0]?.sure,true,'subirlo otra vez no lo repite'); eq(C.known(R,{t:'gasto',d:'ONLINE PMT'}),'','no lo sugiere solo');
+  R = go('pago',mom); eq([left(R,mom),free(R)],[150,950],'pago de préstamo: el disponible no cambia');
+  R = go('compra',card); eq([left(R,card),free(R),R.x.card],[550,950,'v'],'compra con tarjeta: sigue siendo gasto');
+  R = go('debo',mom); eq([left(R,mom),free(R),R.x.del],[250,1000,1],'aún lo debo: sale de gastos'); eq(C.findDups(R,[{t:'gasto',a:50,d:'ONLINE PMT',f:'2026-12-20'}])[0]?.sure,true,'lo que se debe tampoco se repite');
+  const inn = {...x,t:'ingreso',c:'Otros ingresos'}; R = put({...B,x:inn}, ...C.toDebt(B,inn,'debo',mom,undefined,T)); eq([left(R,mom),C.month(R,'2026-12').inc,free(R)],[250,1000,1050],'prestado: entra, pero no es ingreso');
+  const old = {...x,f:'2026-12-05'}, O = {...B,x:old}; eq([C.debtDoubt(O,old,card),C.debtDoubt(B,x,card)],[true,false],'pregunta solo si es de antes');
+  for (const [how,no] of [['pago',450],['compra',550],['debo',550]]) { const a = go(how,card,true,old,O), b = go(how,card,false,old,O); eq([left(a,card),left(b,card)],[500,no],how+' de antes: ya incluido o no'); eq([C.debtMonths(a,card,'2026-12-27').pop().left,C.debtMonths(b,card,'2026-12-27').pop().left],[500,no],how+' mes a mes'); }
+  const V = {...O, w:{id:'w',k:'val',ref:'v',a:300,f:'2026-12-26',t:T-9e7,u:1}}; for (const [inn,r] of [[true,300],[false,250]]) { const a = go('pago',card,inn,old,V); eq([left(a,card),C.debtMonths(a,card,'2026-12-27').pop().left],[r,r],'con saldo leído '+inn); }
+  const N = put(go('pago',card,false,old,V), {id:'w2',k:'val',ref:'v',a:240,f:'2026-12-27',t:T+5}); eq([left(N,card),C.debtMonths(N,card,'2026-12-27').pop().left],[240,240],'un saldo nuevo manda otra vez');
+  const P = {...B, y:{id:'y',k:'val',ref:'v',a:400,f:'2027-01-05',t:T-1,u:1}}, nov = go('pago',card,false,x,P); eq([left(nov,card),C.debtMonths(nov,card,'2027-01-06').pop().left],[350,350],'pago de un mes anterior al saldo');
+}
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');

@@ -38,8 +38,10 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - **Saldo de tarjeta o inversión:** si lo que se sube trae el saldo, la app pregunta si actualiza Deudas o Inversiones (`acctMatch`, `acctSave`). Ese saldo manda desde su fecha; lo anterior no se suma otra vez.
 - **Entró o salió:** se decide con lo impreso (saldo, columna, signo y palabras; `orient` en `js/core.js`), no con la opinión de la IA. En Excel y CSV, montos, fechas y signo salen de la tabla. Si falta una prueba, la app pregunta; al revisar se ve y se cambia con un toque.
 - **Pegar screenshot:** lee la imagen copiada, sin pasar por la galería. Solo mira imágenes, nunca texto copiado. En la compu también sirve Cmd/Ctrl + V.
+- **Compartir en Android:** con la app instalada, ibudget sale en el menú Compartir para imágenes, PDF y archivos del banco. Lo recibido se guarda solo mientras la app lo abre. iPhone no lo permite en apps web.
 - **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
 - **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes una sola vez. Con Drive conectado llega a sus demás aparatos (va en `ibudget-datos.json`, privado de cada persona). Lo que se sube se envía a Google.
+- **Poner en Deudas:** al abrir un movimiento se puede pasar a Deudas como pago, compra con tarjeta o algo que aún se debe. Si es de antes del último saldo, pregunta si ya estaba incluido, para no contarlo dos veces.
 - **Fijos:** lo que se repite se anota una vez. Cuando toca, aparece en Inicio para confirmarlo; si ya se anotó a mano o por foto cerca de esa fecha, no se propone de nuevo. Se puede pausar un mes o cancelar de un mes en adelante.
 - **En todas las secciones:** gastos, ingresos, deudas, pagos, ahorros e inversiones se pueden llenar con una foto, un archivo o a mano. Siempre se revisa antes de guardar.
 - **Metas:** ahorrar, invertir o pagar deudas en 1, 3, 6 o 12 meses. Cada mes se recalcula cuánto toca y se sugieren ajustes; las sugerencias se pueden ocultar.
