@@ -37,6 +37,7 @@ Desde ahí, cada persona solo toca **Conectar con Google**. En su Drive aparece 
 - **Qué se puede subir:** fotos, PDF, Excel (.xlsx), CSV, Word (.docx), texto y OFX/QFX del banco. Hasta 14 MB y 500 líneas a la vez (`js/files.js`). Todo menos el PDF se abre sin IA; el PDF la necesita.
 - **Saldo de tarjeta o inversión:** si lo que se sube trae el saldo, la app pregunta si actualiza Deudas o Inversiones (`acctMatch`, `acctSave`). Ese saldo manda desde su fecha; lo anterior no se suma otra vez.
 - **Entró o salió:** se decide con lo impreso (saldo, columna, signo y palabras; `orient` en `js/core.js`), no con la opinión de la IA. En Excel y CSV, montos, fechas y signo salen de la tabla. Si falta una prueba, la app pregunta; al revisar se ve y se cambia con un toque.
+- **Pegar screenshot:** lee la imagen copiada, sin pasar por la galería. Solo mira imágenes, nunca texto copiado. En la compu también sirve Cmd/Ctrl + V.
 - **Sin activar nada:** lee facturas claras en el propio aparato. Las fotos no salen de ahí.
 - **Con IA:** cada persona crea su clave gratis en https://aistudio.google.com/apikey y la pega en Ajustes una sola vez. Con Drive conectado llega a sus demás aparatos (va en `ibudget-datos.json`, privado de cada persona). Lo que se sube se envía a Google.
 - **Fijos:** lo que se repite se anota una vez. Cuando toca, aparece en Inicio para confirmarlo; si ya se anotó a mano o por foto cerca de esa fecha, no se propone de nuevo. Se puede pausar un mes o cancelar de un mes en adelante.
