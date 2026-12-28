@@ -177,3 +177,4 @@ dialog{width:min(520px,calc(100vw - 32px));margin:auto;border-radius:28px;max-he
 .b.busy{opacity:.75}
 .ways.tod{margin-top:4px}
 .tds{margin-top:24px}.tds h3{margin:0}.tds .mute{margin:4px 0 6px;font-size:14px}
+.lnb{flex:1;min-width:0;min-height:44px;margin:-6px 0;display:flex;align-items:center;gap:6px;text-align:left}.lnb>span{min-width:0;overflow-wrap:anywhere}.lnb .i{flex:none;width:16px;height:16px;color:var(--mute)}

@@ -5,7 +5,7 @@
 //            o = monto original en la segunda moneda, tasa usada y de dónde salió (oficial|paralelo|mano); a ya va convertido y no cambia
 //   k:'paso' dinero que se compensa: no es ingreso ni gasto, pero sí mueve lo disponible {t:'paso', c: una de PASO, a, d, f, o?}
 //            s = nombre en la foto; sp:{a,i} = parte i de un monto partido en dos (a = monto entero)
-//   k:'debt' deuda              {n, total, cuota, dia, tasa, f, card?:1 = tarjeta de crédito: sus compras son gastos (tx.card = id de la deuda) y
+//   k:'debt' deuda              {n, total, cuota, dia, tasa, f, card?:1 = tarjeta de crédito: sus compras son gastos (tx.card = id de la deuda; también un 'paso' que se pagó por alguien) y
 //            la suben solas; pagarla la baja pero no se resta otra vez de lo disponible}
 //   k:'goal' meta de ahorro     {n, base, meta, fin, f}
 //   k:'inv'  inversión          {n, tipo, base, adj, f}
@@ -48,7 +48,7 @@ export function newCat(name, items) {
 }
 // Cómo se pagó (opcional): tx.pay. Con una tarjeta anotada en Deudas se guarda tx.card.
 export const PAY = {zelle:'Zelle', tarjeta:L('Tarjeta de crédito','Credit card'), bs:'Bolívares', efectivo:L('Efectivo','Cash'), otro:L('Otro','Other')};
-export const payName = (R, x) => x.t !== 'gasto' ? '' : x.card ? R[x.card]?.n || '' : PAY[x.pay] || '';
+export const payName = (R, x) => x.t === 'ingreso' ? '' : x.card ? R[x.card]?.n || '' : PAY[x.pay] || '';
 export const INCATS = ['Sueldo','Trabajos extra','Ventas','Regalos','Otros ingresos'];
 // 1 = entró, -1 = salió, 0 = solo cambió de cuenta
 export const PASO = {'Me devolvieron':1,'Era para otra persona':1,'Pagué por alguien':-1,'Compra devuelta':-1,'Entre mis cuentas':0,'Me prestaron':1};
@@ -116,7 +116,7 @@ export const moves = (R, ref) => live(R,'move').filter(x => x.ref === ref).sort(
 
 const byWhen = (a,b) => a.f === b.f ? (a.t||0) - (b.t||0) : a.f < b.f ? -1 : 1;
 // Pagos y cargos de una deuda; en una tarjeta, también los gastos hechos con ella desde que se anotó
-export const debtMoves = (R, d) => !d.card ? moves(R,d.id) : [...moves(R,d.id), ...live(R,'tx').filter(x => x.card === d.id && x.t === 'gasto' && (x.f >= d.f || x.pre || x.post)).map(x => ({...x, cargo:1, tx:1, t:x.u || 0}))].sort((a,b) => a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
+export const debtMoves = (R, d) => !d.card ? moves(R,d.id) : [...moves(R,d.id), ...[...live(R,'tx'), ...live(R,'paso')].filter(x => x.card === d.id && x.t !== 'ingreso' && !(PASO[x.c] > 0) && (x.f >= d.f || x.pre || x.post)).map(x => ({...x, cargo:1, tx:1, t:x.u || 0}))].sort((a,b) => a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
 export const cards = R => live(R,'debt').filter(d => d.card);
 // Saldo leído de un estado de cuenta: manda desde ese día. Lo anterior ya está incluido; solo se suma lo que vino después.
 export const debtVal = (R, d) => live(R,'val').filter(x => x.ref === d.id).sort(byWhen).pop();
@@ -512,15 +512,20 @@ const isIn = x => x.t === 'ingreso' || x.k === 'paso' && PASO[x.c] > 0;
 export function toDebt(R, x, how, d, inn, t = Date.now()) {
   const flag = inn === true ? {pre:1} : inn === false ? {post:t} : {}, {u, del, pre, post, ...o} = x;
   if (how === 'compra') { const {pay, ...y} = o; return [{...y, card:d.id, ...flag}]; }
-  const mv = {id:uid(), k:'move', rk:'debt', ref:d.id, a:x.a, f:x.f, t, s:x.s || x.d, ...(x.o ? {o:x.o} : {}), ...(x.sp ? {sp:x.sp} : {}), ...(how === 'debo' ? {cargo:1} : {}), ...flag};
+  const mv = {id:uid(), k:'move', rk:'debt', ref:d.id, a:x.a, f:x.f, t, s:x.s || x.d, from:x.id, ...(x.o ? {o:x.o} : {}), ...(x.sp ? {sp:x.sp} : {}), ...(how === 'debo' ? {cargo:1} : {}), ...flag};
   if (isIn(x)) { const {card, pay, ...y} = o; delete mv.s; return [{...y, k:'paso', t:'paso', c:'Me prestaron'}, mv]; } // el dinero sí entró, pero no es ingreso
   return [{...o, del:1}, mv];
+}
+// El movimiento del que salió un pago o cargo, para poder cambiarlo; si no hay, uno nuevo con los mismos datos
+export function origin(R, mv) {
+  const y = R[mv.from]?.del && R[mv.from] || Object.values(R).filter(y => y.del && (y.k === 'tx' || y.k === 'paso') && y.f === mv.f && Math.abs(y.a - mv.a) < .01 && mv.s && (y.d === mv.s || y.s === mv.s)).sort((a,b) => b.u - a.u)[0];
+  const {del, u, pre, post, ...o} = y || {id:uid(), k:'tx', t:'gasto', d:mv.s || R[mv.ref]?.n || '', c:'Otros', ...(mv.s ? {s:mv.s} : {})}; return {...o, a:mv.a, f:mv.f, ...(mv.o ? {o:mv.o} : {})};
 }
 // ---------- transferencias: ¿qué fue este dinero? ----------
 // Lo que la persona ya respondió para ese nombre: 'gasto|Casa', 'paso|Me devolvieron', 'move|<id>'. '' si no se sabe.
 export function known(R, x) {
   const n = norm(x.d), dir = y => y.k === 'tx' ? y.t : y.k === 'move' ? (y.a < 0 ? 'ingreso' : 'gasto') : PASO[y.c] ? (PASO[y.c] > 0 ? 'ingreso' : 'gasto') : x.t;
-  const y = [...live(R,'tx'), ...live(R,'paso'), ...live(R,'move').filter(y => y.s && y.rk !== 'debt' && R[y.ref] && !R[y.ref].del)].filter(y => !y.sp && (norm(y.d) === n || norm(y.s) === n) && dir(y) === x.t).sort((a,b) => b.u - a.u)[0];
+  const y = [...live(R,'tx'), ...live(R,'paso'), ...live(R,'move').filter(y => y.s && !y.cargo && R[y.ref] && !R[y.ref].del)].filter(y => !y.sp && (norm(y.d) === n || norm(y.s) === n) && dir(y) === x.t).sort((a,b) => b.u - a.u)[0];
   return !y ? '' : y.k === 'move' ? 'move|' + y.ref : `${y.k === 'paso' ? 'paso' : y.t}|${y.c}`;
 }
 // Sin IA: dos a cuatro palabras sin números y sin pinta de comercio, o una transferencia

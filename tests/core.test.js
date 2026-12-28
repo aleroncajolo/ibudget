@@ -186,7 +186,7 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
   const inc = {id:'i',k:'tx',t:'ingreso',a:1000,d:'Salary',c:'Sueldo',f:'2026-12-01',u:1}, card = {id:'v',k:'debt',n:'Visa',total:500,cuota:0,dia:0,card:1,f:'2026-12-10',u:1}, mom = {id:'m',k:'debt',n:'Mom',total:200,cuota:0,dia:0,f:'2026-12-10',u:1}, x = {id:'x',k:'tx',t:'gasto',a:50,d:'ONLINE PMT',c:'Otros',f:'2026-12-20',u:1}, B = {i:inc,v:card,m:mom,x};
   const free = R => C.month(R,'2026-12').free, left = (R,d) => C.debtLeft(R,d), go = (how,d,inn,y = x,R = B) => put(R, ...C.toDebt(R,y,how,d,inn,T));
   let R = go('pago',card); eq([left(R,card),free(B),free(R),C.month(R,'2026-12').exp],[450,950,1000,0],'pago de tarjeta: baja la deuda y no es gasto');
-  eq(C.findDups(R,[{t:'gasto',a:50,d:'ONLINE PMT',f:'2026-12-20'}])[0]?.sure,true,'subirlo otra vez no lo repite'); eq(C.known(R,{t:'gasto',d:'ONLINE PMT'}),'','no lo sugiere solo');
+  eq(C.findDups(R,[{t:'gasto',a:50,d:'ONLINE PMT',f:'2026-12-20'}])[0]?.sure,true,'subirlo otra vez no lo repite'); eq(C.known(R,{t:'gasto',d:'ONLINE PMT'}),'move|v','la próxima vez sabe que es un pago');
   R = go('pago',mom); eq([left(R,mom),free(R)],[150,950],'pago de préstamo: el disponible no cambia');
   R = go('compra',card); eq([left(R,card),free(R),R.x.card],[550,950,'v'],'compra con tarjeta: sigue siendo gasto');
   R = go('debo',mom); eq([left(R,mom),free(R),R.x.del],[250,1000,1],'aún lo debo: sale de gastos'); eq(C.findDups(R,[{t:'gasto',a:50,d:'ONLINE PMT',f:'2026-12-20'}])[0]?.sure,true,'lo que se debe tampoco se repite');
@@ -196,5 +196,16 @@ const app = read('js/app.js'); eq([/LS = 'mio\.datos'/.test(app),/\['ibudget','m
   const V = {...O, w:{id:'w',k:'val',ref:'v',a:300,f:'2026-12-26',t:T-9e7,u:1}}; for (const [inn,r] of [[true,300],[false,250]]) { const a = go('pago',card,inn,old,V); eq([left(a,card),C.debtMonths(a,card,'2026-12-27').pop().left],[r,r],'con saldo leído '+inn); }
   const N = put(go('pago',card,false,old,V), {id:'w2',k:'val',ref:'v',a:240,f:'2026-12-27',t:T+5}); eq([left(N,card),C.debtMonths(N,card,'2026-12-27').pop().left],[240,240],'un saldo nuevo manda otra vez');
   const P = {...B, y:{id:'y',k:'val',ref:'v',a:400,f:'2027-01-05',t:T-1,u:1}}, nov = go('pago',card,false,x,P); eq([left(nov,card),C.debtMonths(nov,card,'2027-01-06').pop().left],[350,350],'pago de un mes anterior al saldo');
+}
+{ // Pagué con la tarjeta por alguien y me lo devolvió por Zelle: se compensa, pero la tarjeta se debe
+  const T = Date.parse('2026-12-28T12:00:00'), put = (R,...l) => { const o = {...R}; for (const x of l) o[x.id] = {...x, u:T}; return o; };
+  const v = {id:'v',k:'debt',n:'Visa',total:500,cuota:0,dia:0,card:1,f:'2026-12-10',u:1}, x = {id:'x',k:'paso',t:'paso',a:162,d:'Sample Grill',c:'Pagué por alguien',f:'2026-12-20',u:1}, B = {v,x,i:{id:'i',k:'tx',t:'ingreso',a:1000,d:'S',c:'Sueldo',f:'2026-12-01',u:1},z:{id:'z',k:'paso',t:'paso',a:162,d:'Zelle',c:'Me devolvieron',f:'2026-12-21',u:1}};
+  const see = R => { const m = C.month(R,'2026-12'); return [C.debtLeft(R,v), m.free, m.exp, C.debtMonths(R,v,'2026-12-28').pop().left]; };
+  eq(see(B),[500,1000,0,500],'antes'); const R = put(B, ...C.toDebt(B,x,'compra',v,undefined,T)); eq(see(R),[662,1000,0,662],'sube la tarjeta y se sigue compensando');
+  eq(see(put(R,{id:'p',k:'move',rk:'debt',ref:'v',a:162,f:'2026-12-27',t:T})),[500,1000,0,500],'al pagar la tarjeta baja la deuda y nada más'); eq(C.payName(R,R.x),'Visa','dice con qué se pagó');
+  eq(C.events(R,'debt').filter(e => e.id === 'x').map(e => e.a),[162],'sale en el historial de la tarjeta'); eq(C.findDups(R,[{t:'gasto',a:162,d:'Sample Grill',f:'2026-12-20'}])[0]?.sure,true,'no se repite');
+  // Quedó como pago por error, con la versión anterior (sin from)
+  const bad = put(B, {...x,del:1}, {id:'mv',k:'move',rk:'debt',ref:'v',a:162,f:'2026-12-20',t:T,s:'Sample Grill'}); eq(see(bad)[0],338,'mal anotado'); const o = C.origin(bad,bad.mv); eq([o.id,o.k,o.c,o.del],['x','paso','Pagué por alguien',undefined],'encuentra el movimiento original');
+  eq(see(put(bad,{...bad.mv,del:1},...C.toDebt(bad,o,'compra',v,undefined,T))),[662,1000,0,662],'cambiado a compra'); eq(C.origin(B,{id:'q',ref:'v',a:20,f:'2026-12-22'}).k,'tx','un pago escrito a mano también se puede cambiar');
 }
 print(bad ? bad+' FALLAS' : 'TODO BIEN ('+n+')');
