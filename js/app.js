@@ -33,7 +33,7 @@ async function doSync(tell) {
   syncing = true; dirty = false; syncMsg = ''; paintSync(); let changed = false;
   try { await Drive.sync((remote, ia) => { const key = AI.mergeKey(ia), before = JSON.stringify(R); R = C.merge(remote, R); /* en empate gana lo que ya estaba en Drive */ changed = key || before !== JSON.stringify(R); store(); return R; }, book, AI.packKey); if (tell) toast(L('Todo guardado en tu Drive','Everything saved to your Drive')); }
   catch (e) { dirty = true; syncMsg = navigator.onLine ? L('No se pudo sincronizar','Couldn’t sync') : L('Sin internet','You’re offline'); }
-  syncing = false; if (changed && !sheet.open) render(); else paintSync();
+  syncing = false; paintSync(); if (changed) calmRender();
   if (dirty && !syncMsg) queueSync();
 }
 function syncLabel() {
@@ -73,6 +73,13 @@ const driveCard = () => Drive.available && !Drive.enabled() && !demo ? `<section
 const head = (t, extra = '') => `<header class="top"><h1>${t}</h1>${extra}<button type="button" class="round" data-a="chat" ${L('aria-label="Pregunta por tu dinero" title="Pregunta por tu dinero"','aria-label="Ask about your money" title="Ask about your money"')}>${ico('chat')}</button><button type="button" class="round" data-a="ajustes" ${L('aria-label="Ajustes"','aria-label="Settings"')}>${ico('gear')}</button></header>${pair()}`;
 
 // Pegar un screenshot copiado, sin buscarlo en la galería. Solo imágenes: el texto copiado nunca se lee.
+let pasting = false, down = 0, calm = 0;
+for (const [n,v] of [['pointerdown',1],['pointerup',0],['pointercancel',0]]) document.addEventListener(n, () => { down = v && Date.now(); }, true);
+// Redibujar sin que la persona lo pida (llegó algo de Drive o la tasa): espera a que suelte el dedo, o su toque caería en un botón que ya no existe
+function calmRender() {
+  clearTimeout(calm); if (pasting || Date.now() - down < 2000) { calm = setTimeout(calmRender, 150); return; }
+  if ($('main') && !sheet.open) render();
+}
 const canPaste = !!(navigator.clipboard?.read && window.ClipboardItem), pasteBtn = (c = '', d = '') => canPaste ? btn('pegar',ico('paste')+L('Pegar screenshot','Paste screenshot'),c,d) : '';
 let part = '', daySel = 0, sumOpen = false, moreCats = false, allCats = false;
 // Un trozo de dona con esquinas redondeadas. a0 y a1 en radianes desde arriba; o, i = radio de fuera y de dentro
@@ -380,7 +387,7 @@ function fixSheet(x, p, from) {
     const is2 = !!st.cur2 && val('t-m') === st.cur2;
     const nc = [], it = {id:C.uid(), k:'fix', ...x, t:draft.t, n, a:C.r2(a), c:catPick(n,nc), cada}; delete it.two; delete it.mix; setPay(it, val('t-k')); if (is2) it.two = 1; else if (val('t-m') === 'mix') it.mix = 1;
     if (!x || f !== next || cada !== x.cada) { it.f = f; it.dia = +f.slice(8,10); }
-    if (is2) ensureRate().then(() => { if (!sheet.open) render(); });
+    if (is2) ensureRate().then(calmRender);
     save(...nc, it); done(f <= C.ymd() ? L('Guardado. Confírmalo en Inicio.','Saved. Confirm it on Home.') : L(`Guardado. Te lo proponemos el ${C.dName(f)}`,`Saved. We’ll suggest it on ${C.dName(f)}`));
   });
   if (!draft.picked) autoCat();
@@ -739,13 +746,21 @@ function setPick(d) {
   const typed = {}; if (sheet.open) for (const el of sheet.querySelectorAll('input,select')) if (el.id) typed[el.id] = el.value; pick = {kind:d.k, ref:d.id || '', s:d.s || '', typed, t:draft.t};
 }
 const readPick = f => pick && pick.kind !== 'tx' ? formPhoto(f, pick) : photos(f, pick?.t);
-async function pasteShot() {
+const isIOS = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent); let pasteN = 0;
+async function pasteShot(tag) {
   const mine = pick, was = sheet.open && sheet.firstChild, same = () => pick === mine && (sheet.open && sheet.firstChild) === was; let f = [], no = false;
+  // Avisa al momento: en iPhone sale un globito de "Pegar" que es fácil no ver
+  const old = tag?.dataset.old || tag?.innerHTML, turnNo = ++pasteN; if (tag) tag.dataset.old = old; pasting = true; tag?.classList.add('busy'); tag?.setAttribute('aria-busy','true');
+  const rest = () => { pasting = false; if (tag) { tag.innerHTML = old; delete tag.dataset.old; tag.classList.remove('busy'); tag.removeAttribute('aria-busy'); } }, tired = setTimeout(() => turnNo === pasteN && rest(), 20000);
+  const wait = setTimeout(() => { if (tag) tag.innerHTML = ico('paste') + (isIOS ? L('Ahora toca “Pegar”','Now tap “Paste”') : L('Pegando…','Pasting…')); }, 200);
+
   try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(x => x.startsWith('image/')); if (t) f.push(new File([await it.getType(t)], 'screenshot.' + t.slice(6).split('+')[0], {type:t})); } }
   catch (e) { no = e.name === 'NotAllowedError'; }
+  clearTimeout(wait); if (turnNo !== pasteN) return; // tocó otra vez: manda el último toque
+  clearTimeout(tired); rest();
   if (!same()) return; if (f.length) return readPick(f);
-  const ios = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent), li = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
-  open(L('Pegar screenshot','Paste screenshot'), `<div id="pegar"><p class="mute">${no ? L('No se pudo pegar. Si te sale un aviso de “Pegar”, tócalo.','It couldn’t paste. If you see a “Paste” prompt, tap it.') : L('No hay ningún screenshot copiado todavía.','There’s no copied screenshot yet.')}</p><ol class="steps">${ios ? li(1,L('Toma el screenshot y toca la miniatura de la esquina.','Take the screenshot and tap the small preview in the corner.')) + li(2,L('Toca ✓ u OK y elige <b>Copiar y eliminar</b>.','Tap ✓ or Done and choose <b>Copy and Delete</b>.')) : li(1,L('Toma el screenshot.','Take the screenshot.')) + li(2,L('Ábrelo y elige <b>Copiar</b>.','Open it and choose <b>Copy</b>.'))}${li(3,L('Vuelve aquí y toca el botón.','Come back here and tap the button.'))}</ol>${btn('pegarotra',ico('paste')+L('Pegar screenshot','Paste screenshot'),'dark full')}${pick.kind === 'tx' ? btn('foto',L('Mejor elegir una foto','Choose a photo instead'),'link full') : ''}</div>`);
+  const li = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
+  open(L('Pegar screenshot','Paste screenshot'), `<div id="pegar"><p class="mute">${no ? L('No se pudo pegar. Si te sale un aviso de “Pegar”, tócalo.','It couldn’t paste. If you see a “Paste” prompt, tap it.') : L('No hay ningún screenshot copiado todavía.','There’s no copied screenshot yet.')}</p><ol class="steps">${isIOS ? li(1,L('Toma el screenshot y toca la miniatura de la esquina.','Take the screenshot and tap the small preview in the corner.')) + li(2,L('Toca ✓ u OK y elige <b>Copiar y eliminar</b>.','Tap ✓ or Done and choose <b>Copy and Delete</b>.')) : li(1,L('Toma el screenshot.','Take the screenshot.')) + li(2,L('Ábrelo y elige <b>Copiar</b>.','Open it and choose <b>Copy</b>.'))}${li(3,L('Vuelve aquí y toca el botón.','Come back here and tap the button.'))}</ol>${btn('pegarotra',ico('paste')+L('Pegar screenshot','Paste screenshot'),'dark full')}${pick.kind === 'tx' ? btn('foto',L('Mejor elegir una foto','Choose a photo instead'),'link full') : ''}</div>`);
 }
 const way = (kind, t, small, ref = '', s = '') => `<div class="ways one">${btn('fotoform',ico('cam')+`<span>${t}<small>${small}</small></span>`,'',`data-k="${kind}" data-id="${esc(ref)}" data-s="${s}"`)}${pasteBtn('',`data-k="${kind}" data-id="${esc(ref)}" data-s="${s}"`)}</div>${L('<div class="or">o a mano</div>','<div class="or">or by hand</div>')}`;
 function debtSheet(d, p) {
@@ -862,7 +877,7 @@ function settingsSheet() {
   ${L('<h3>Compartir</h3><p class="mute">Manda el enlace de la app. Cada persona ve solo sus propios datos.</p>','<h3>Share</h3><p class="mute">Send the app’s link. Each person only sees their own data.</p>')}${btn('compartir',ico('share')+L('Compartir la app','Share the app'))}
   <p class="mute">${L('<a href="privacidad.html">Privacidad</a>','<a href="privacy.html">Privacy</a>')}</p><hr>${btn('todo',L('Borrar todos mis datos de este aparato','Delete all my data from this device'),'link bad')}`, () => {
     const rate = amount('s-r',1), c2 = val('s-2'); if (isNaN(rate)) return fail(L('Revisa la tasa.','Check the rate.')); if (c2 && c2 === val('s-c')) return fail(L('La segunda moneda debe ser distinta.','The second currency must be different.')); if (val('s-s') === 'mano' && c2 === 'VES' && !rate) return fail(L('Escribe tu tasa a mano.','Type in your rate.'));
-    save({...S(), name:val('s-n'), cur:val('s-c'), cur2:c2 || 'no', src:val('s-s') || S().src, rate}); C.useRate(0); done(L('Ajustes guardados','Settings saved')); ensureRate().then(() => { if (!sheet.open) render(); });
+    save({...S(), name:val('s-n'), cur:val('s-c'), cur2:c2 || 'no', src:val('s-s') || S().src, rate}); C.useRate(0); done(L('Ajustes guardados','Settings saved')); ensureRate().then(calmRender);
   });
 }
 const file = (data, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data],{type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); };
@@ -935,7 +950,7 @@ function start(name, c, inc) { chatOff(); R = {}; demo = false; localStorage.rem
 // ---------- acciones ----------
 const A = {
   ir: d => go(d.v), mes: d => { cur = C.addM(cur,+d.n); daySel = 0; part = catSel = ''; render(); }, nuevo: d => txSheet(null, d.t), varios: manySheet, cerrar: close,
-  foto: () => { setPick({}); $('#file').click(); }, pegar: d => { setPick(d); pasteShot(); }, pegarotra: () => pasteShot(),
+  foto: () => { setPick({}); $('#file').click(); }, pegar: (d, b) => { setPick(d); pasteShot(b); }, pegarotra: (d, b) => pasteShot(b),
   fotoform: d => { setPick(d); $('#file').click(); }, historial: d => histSheet(d.k, +d.n || 100), tx: d => txSheet(R[d.id]), solo: d => { only = d.k; render(); },
   tipo: d => { draft.t = d.t; draft.c = ''; draft.picked = false; sheet.querySelector('[for=t-d]').textContent = QN[d.t]; if ($('#t-l')) { $('#t-l').textContent = d.t === 'paso' ? L('¿Qué pasó?','What happened?') : L('Categoría','Category'); $('#t-h').hidden = d.t !== 'paso'; const r = $('#t-r')?.closest('.f'); if (r) r.style.display = d.t === 'paso' ? 'none' : ''; } for (const b of sheet.querySelectorAll('[data-a=tipo]')) b.setAttribute('aria-pressed', b.dataset.t === d.t); const k = $('#t-k-f'); if (k) k.style.display = d.t === 'gasto' ? '' : 'none'; autoCat(); },
   cateditar: d => catEdit(d.c), catborrar: d => recat(d.c), catnueva: () => { const w = qs?.todo[qs.i]?.who, k = qs; catAsk(c => { qs = k; w ? whoSet('gasto|'+c) : answer(c); }); },
@@ -988,7 +1003,7 @@ function paintCats() { const c = sheet.querySelector('.chips'); if (c) c.innerHT
 function autoCat() { if (!draft.picked) { draft.c = draft.t === 'paso' ? draft.c : val('t-d') ? C.guess(val('t-d'),R,draft.t) : ''; } paintCats(); }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); A[b.dataset.a]?.(b.dataset); return; }
+  const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); A[b.dataset.a]?.(b.dataset, b); return; }
   if (e.target === sheet) { const r = sheet.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); }
 });
 let drag = null;
@@ -1013,7 +1028,7 @@ $('#restore').addEventListener('change', async e => {
 matchMedia('(max-width:760px)').addEventListener('change', () => { if ($('main')) render(); });
 const tip = $('#tip'), showTip = e => { const t = e.target.closest?.('[data-tip]'); tip.hidden = !t; if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.max(80, Math.min(innerWidth-80, e.clientX)) + 'px'; tip.style.top = e.clientY - 14 + 'px'; } };
 document.addEventListener('pointermove', showTip); document.addEventListener('pointerdown', showTip); addEventListener('scroll', () => tip.hidden = true, {passive:true});
-addEventListener('storage', e => { if (e.key === LS && e.newValue && !sheet.open) { load(); render(); } });
+addEventListener('storage', e => { if (e.key === LS && e.newValue && !sheet.open) { load(); calmRender(); } });
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (V[v] && v !== view && app.querySelector('main')) go(v); });
 addEventListener('online', () => doSync()); document.addEventListener('visibilitychange', () => { if (!document.hidden) doSync(); });
 
@@ -1028,6 +1043,6 @@ if (!Drive.renew()) {
   if (had || isBack) { render(); doSync().then(() => { if (back !== 'nuevo') return; if (!R.set) firstSheet(); else if (!syncMsg) driveSheet(true); }); } else welcome();
   if (back && !isBack) toast(back);
 }
-if (autoRate() && Object.values(R).some(x => !x.del && (x.o?.c === 'VES' || x.k === 'fix' && x.two))) ensureRate().then(() => { if ($('main') && !sheet.open) render(); });
+if (autoRate() && Object.values(R).some(x => !x.del && (x.o?.c === 'VES' || x.k === 'fix' && x.two))) ensureRate().then(calmRender);
 if (AI.fixKey()) queueSync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
